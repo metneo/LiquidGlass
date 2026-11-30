@@ -121,7 +121,7 @@ LiquidGlass(shape: .roundedRect(cornerRadius: 14))
 On **Platform 26+** the effect uses the system's native `glassEffect(in:)`. Below Platform 26 it falls back to the custom SwiftUI renderer, whose look depends on the target version:
 
 - `.v26` (default) — the original look, with a diagonal angular-gradient outline.
-- `.v27` — a dedicated style: a horizontal lens highlight along the top and bottom edges, brightest at the middle of each straight edge and fading smoothly toward the corners before wrapping around the rounded corner arcs, plus a gray full-outline border.
+- `.v27` — a dedicated style: a horizontal lens highlight along the straight top and bottom edges, brightest at the middle of each edge and fading to nothing where it meets the rounded corner, plus a gray full-outline border.
 
 The same edge-highlight falloff drives the AppKit and UIKit renderers, so the v27 style matches across all three platforms.
 

@@ -326,8 +326,8 @@ public struct LiquidGlassRenderer {
     }
 
     /// The top/bottom “lens” highlight: a linear gradient (left-to-right,
-    /// transparent at both ends) following the straight edges *and* the rounded
-    /// corner arcs of a rounded-rect-style outline.
+    /// transparent at both ends) following only the straight edges of a
+    /// rounded-rect-style outline, stopping at the corner tangents.
     ///
     /// The falloff comes from ``StrokeFalloff``, the same curve the SwiftUI
     /// renderer uses, so the AppKit and UIKit views match it.
@@ -350,8 +350,8 @@ public struct LiquidGlassRenderer {
 
     /// Opacity samples for the v27 lens highlight, taken across the stroke from
     /// the shared ``StrokeFalloff`` curve. The gradient interpolates linearly
-    /// between them. `cornerFraction` holds the corner arcs at the tangent's
-    /// opacity so the stroke wraps the corner.
+    /// between them. `cornerFraction` fits the curve to the straight span so it
+    /// reaches zero at each corner tangent.
     private static func lensHighlightStops(
         base: CGColor, cornerFraction: Double
     ) -> [GradientStop] {
@@ -377,36 +377,21 @@ public struct LiquidGlassRenderer {
         context.clip()
     }
 
-    /// The top + bottom edges of a rounded-rect outline, including the rounded
-    /// corner arcs so the lens highlight extends around the corners. Mirrors
-    /// SwiftUI's private `HorizontalEdges` shape in this file's y-up space.
+    /// The straight top + bottom edges of a rounded-rect outline, stopping at
+    /// the corner tangents so the lens highlight does not extend into the
+    /// rounded corners. Mirrors SwiftUI's private `HorizontalEdges` shape in
+    /// this file's y-up space.
     private static func horizontalEdgesPath(rect: CGRect, cornerRadius: CGFloat) -> CGPath {
         let path = CGMutablePath()
         let r = max(0, min(cornerRadius, min(rect.width, rect.height) / 2))
-        let x0 = rect.minX, y0 = rect.minY
-        let width = rect.width, height = rect.height
-        let topLeft = CGPoint(x: x0 + r, y: y0 + r)
-        let topRight = CGPoint(x: x0 + width - r, y: y0 + r)
-        let bottomRight = CGPoint(x: x0 + width - r, y: y0 + height - r)
-        let bottomLeft = CGPoint(x: x0 + r, y: y0 + height - r)
+        let leading = rect.minX + r
+        let trailing = rect.maxX - r
 
-        // Top outline, left → right. Each corner arc starts from its own
-        // tangent point and sweeps onto the top edge. The arcs must run
-        // through the *outer* quadrant of each corner circle (increasing
-        // angle), matching SwiftUI's HorizontalEdges (180° → 270° → 0°).
-        path.move(to: CGPoint(x: x0, y: y0 + r))
-        path.addArc(center: topLeft, radius: r, startAngle: .pi, endAngle: 1.5 * .pi, clockwise: false)
-        path.addLine(to: CGPoint(x: x0 + width - r, y: y0))
-        path.addArc(center: topRight, radius: r, startAngle: 1.5 * .pi, endAngle: 2 * .pi,
-                    clockwise: false)
-
-        // Bottom outline, right → left, the mirror image of the top.
-        path.move(to: CGPoint(x: x0 + width, y: y0 + height - r))
-        path.addArc(center: bottomRight, radius: r, startAngle: 0, endAngle: .pi / 2,
-                    clockwise: false)
-        path.addLine(to: CGPoint(x: x0 + r, y: y0 + height))
-        path.addArc(center: bottomLeft, radius: r, startAngle: .pi / 2, endAngle: .pi,
-                    clockwise: false)
+        // Straight edges only, left → right; the corner arcs are omitted.
+        path.move(to: CGPoint(x: leading, y: rect.minY))
+        path.addLine(to: CGPoint(x: trailing, y: rect.minY))
+        path.move(to: CGPoint(x: leading, y: rect.maxY))
+        path.addLine(to: CGPoint(x: trailing, y: rect.maxY))
 
         return path
     }

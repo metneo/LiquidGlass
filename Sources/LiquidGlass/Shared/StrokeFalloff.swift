@@ -10,10 +10,11 @@ import Charts
 /// The edge-highlight opacity falloff shared by every renderer.
 ///
 /// The Platform 27 lens highlight fades from a peak at the center of each
-/// straight edge down to zero at the corners. The SwiftUI renderer samples this
-/// curve into a `LinearGradient`; the Core Graphics renderer — used by the
-/// AppKit and UIKit host views — samples it into a Quartz linear gradient.
-/// Tuning the curve here keeps all three platforms in step.
+/// straight edge down to zero at the corner tangents, so it stops before the
+/// rounded corners. The SwiftUI renderer samples this curve into a
+/// `LinearGradient`; the Core Graphics renderer — used by the AppKit and UIKit
+/// host views — samples it into a Quartz linear gradient. Tuning the curve here
+/// keeps all three platforms in step.
 ///
 ///     opacity(t) = peak * (1 - |2t - 1|^power)
 ///
@@ -22,7 +23,7 @@ import Charts
 /// the center.
 enum StrokeFalloff {
     /// Peak opacity at the center of the stroke (`t = 0.5`).
-    static let peak: Double = 1.0
+    static let peak: Double = 0.8
 
     /// Fullness exponent of the falloff. `2` reproduces the original parabola;
     /// higher values keep the highlight bright farther toward the corners
@@ -57,17 +58,18 @@ enum StrokeFalloff {
     /// Renderers map these onto their own gradient-stop types; the gradient
     /// then interpolates linearly between them.
     ///
-    /// With a non-zero `cornerFraction`, the rounded corner arcs are held at
-    /// the opacity where they meet the straight edge. The curve still reaches
-    /// zero at `t = 0` and `t = 1` — those points sit at the *sides*, beyond
-    /// the arcs — so the stroke wraps the corner instead of fading out inside
-    /// it and leaving a gap.
+    /// With a non-zero `cornerFraction`, the samples are fitted to the straight
+    /// span between the two corner tangents (`cornerFraction … 1 -
+    /// cornerFraction`). Renderers only stroke that span, so the highlight
+    /// reaches zero exactly where the straight edge meets the corner instead of
+    /// running into the corner arc.
     ///
     /// - Parameters:
     ///   - peak: Peak opacity at the center (`t = 0.5`).
     ///   - power: Fullness exponent; higher values make the curve fatter.
-    ///   - cornerFraction: Width of one corner arc as a fraction of the
-    ///     stroke's width (`radius / width`). `0` samples the bare curve.
+    ///   - cornerFraction: Width of one corner, as a fraction of the stroke's
+    ///     width (`radius / width`). `0` samples the bare curve across the
+    ///     full width.
     /// - Returns: `(location, alpha)` pairs in ascending location order.
     static func sampledAlphas(
         peak: Double = StrokeFalloff.peak,
@@ -82,18 +84,11 @@ enum StrokeFalloff {
         let inset = min(max(cornerFraction, 0), 0.5)
         guard inset > 0 else { return samples }
 
-        // Hold each arc at the straight edge's opacity at the tangent point.
-        let edge = alpha(at: inset, peak: peak, power: power)
-        var stops: [(location: Double, alpha: Double)] = [
-            (location: 0, alpha: edge),
-            (location: inset, alpha: edge),
-        ]
-        stops += samples.filter { $0.location > inset && $0.location < 1 - inset }
-        stops += [
-            (location: 1 - inset, alpha: edge),
-            (location: 1, alpha: edge),
-        ]
-        return stops
+        // Compress the full-width curve onto the straight span so it fades to
+        // zero at each corner tangent; the arcs themselves are not stroked.
+        return samples.map { sample in
+            (location: inset + sample.location * (1 - 2 * inset), alpha: sample.alpha)
+        }
     }
 }
 
@@ -137,8 +132,8 @@ struct StrokeFalloffChart: View {
     /// Fullness exponent to plot.
     let power: Double
 
-    /// Corner arc width as a fraction of the stroke width; the renderers hold
-    /// the arcs at the tangent's opacity.
+    /// Corner width as a fraction of the stroke width; the renderers fit the
+    /// curve to the straight span between the corner tangents.
     let cornerFraction: Double
 
     private var curve: [StrokeFalloffSample] {

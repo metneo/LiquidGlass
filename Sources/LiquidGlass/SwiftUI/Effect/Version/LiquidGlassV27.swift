@@ -9,9 +9,9 @@ import SwiftUI
 ///
 /// Internal. The inner body (material fill, tint wash, highlight, shadow) is
 /// identical to ``LiquidGlassV26``; only the decorative border stroke differs:
-/// the highlight runs along the top and bottom edges, including the rounded
-/// corner arcs, and fades from the middle of each edge toward the corners. A
-/// gray full-outline border frames the shape.
+/// the highlight runs along the straight top and bottom edges, stopping at the
+/// corner tangents, and fades from the middle of each edge toward the corners.
+/// A gray full-outline border frames the shape.
 struct LiquidGlassV27: View {
     // MARK: - Stored properties
 
@@ -99,12 +99,13 @@ struct LiquidGlassV27: View {
     }
 
     /// Edge highlight for the straight top and bottom segments: bright at the
-    /// middle of the shape, fading toward both corners.
+    /// middle of the shape, fading to zero where each edge meets the rounded
+    /// corner.
     ///
     /// The curve itself lives in ``StrokeFalloff``, so the SwiftUI, AppKit, and
-    /// UIKit renderers all fade identically. The rounded corner arcs hold the
-    /// opacity they have where they leave the straight edge, so the stroke
-    /// wraps the corner instead of fading out inside it.
+    /// UIKit renderers all fade identically. It is fitted to the straight span
+    /// between the corner tangents, so the highlight ends at the corner rather
+    /// than extending into it.
     private func lensGradient(cornerRadius: CGFloat, size: CGSize) -> LinearGradient {
         let radius = min(cornerRadius, min(size.width, size.height) / 2)
         let stops = StrokeFalloff.sampledAlphas(
@@ -158,9 +159,9 @@ struct LiquidGlassV27: View {
             .overlay {
                 shape.shape.fill(highlightGradient)
             }
-            // Decorative stroke: the top and bottom edges get the highlight
-            // (bright at the middle, fading around the rounded corners). A circle
-            // keeps a full outline highlight.
+            // Decorative stroke: the straight top and bottom edges get the
+            // highlight (bright at the middle, fading out before the rounded
+            // corners). A circle keeps a full outline highlight.
             .overlay {
                 Group {
                     switch shape {
@@ -202,12 +203,12 @@ struct LiquidGlassV27: View {
 
 // MARK: - HorizontalEdges
 
-/// A shape that traces the top and bottom edges of a rounded-rect style
-/// outline, including the rounded corner arcs so the highlight extends to the
-/// corners and fades around them.
+/// A shape that traces the straight top and bottom edges of a rounded-rect
+/// style outline, stopping at the corner tangents so the highlight does not
+/// extend into the rounded corners.
 private struct HorizontalEdges: InsettableShape, Animatable {
-    /// Corner radius of the source shape; the straight segments start/end past
-    /// this inset so the corners are rounded.
+    /// Corner radius of the source shape; the straight segments start/end this
+    /// far in from the sides, where the corner arcs begin.
     var cornerRadius: CGFloat
     private var insetAmount: CGFloat = 0
 
@@ -233,41 +234,17 @@ private struct HorizontalEdges: InsettableShape, Animatable {
     func path(in rect: CGRect) -> Path {
         let insetRect = rect.insetBy(dx: insetAmount, dy: insetAmount)
         let r = min(cornerRadius, min(insetRect.width, insetRect.height) / 2)
-        let x0 = insetRect.minX
-        let y0 = insetRect.minY
-        let width = insetRect.width
-        let height = insetRect.height
-
-        // Corner arc centers.
-        let topLeft = CGPoint(x: x0 + r, y: y0 + r)
-        let topRight = CGPoint(x: x0 + width - r, y: y0 + r)
-        let bottomLeft = CGPoint(x: x0 + r, y: y0 + height - r)
-        let bottomRight = CGPoint(x: x0 + width - r, y: y0 + height - r)
+        let leading = insetRect.minX + r
+        let trailing = insetRect.maxX - r
 
         var path = Path()
 
-        // Top outline, traced left → right. Each corner arc starts from its own
-        // corner start point (the tangent where the arc leaves the adjacent
-        // vertical side) and sweeps 90° up onto the top edge.
-        path.move(to: CGPoint(x: x0, y: y0 + r))                    // top-left corner start point
-        path.addArc(center: topLeft, radius: r,
-                    startAngle: .degrees(180), endAngle: .degrees(270),
-                    clockwise: false)
-        path.addLine(to: CGPoint(x: x0 + width - r, y: y0))         // top edge
-        path.addArc(center: topRight, radius: r,
-                    startAngle: .degrees(270), endAngle: .degrees(0),
-                    clockwise: false)
-
-        // Bottom outline, the mirror image of the top, traced right → left so
-        // each corner arc likewise starts from its own corner start point.
-        path.move(to: CGPoint(x: x0 + width, y: y0 + height - r))   // bottom-right corner start point
-        path.addArc(center: bottomRight, radius: r,
-                    startAngle: .degrees(0), endAngle: .degrees(90),
-                    clockwise: false)
-        path.addLine(to: CGPoint(x: x0 + r, y: y0 + height))        // bottom edge
-        path.addArc(center: bottomLeft, radius: r,
-                    startAngle: .degrees(90), endAngle: .degrees(180),
-                    clockwise: false)
+        // Top and bottom straight edges only, left → right. The corner arcs are
+        // deliberately omitted so the highlight ends at the corner tangents.
+        path.move(to: CGPoint(x: leading, y: insetRect.minY))
+        path.addLine(to: CGPoint(x: trailing, y: insetRect.minY))
+        path.move(to: CGPoint(x: leading, y: insetRect.maxY))
+        path.addLine(to: CGPoint(x: trailing, y: insetRect.maxY))
 
         return path
     }
@@ -336,7 +313,7 @@ private struct StrokeFalloffPreview: View {
                 cornerFraction: Double(cornerRadius / glassWidth)
             )
 
-            Text("Curve is pinned to 0 at the edges; the corner arcs (dots at the ends) hold the tangent opacity.")
+            Text("Curve is pinned to 0 where the straight edge meets each corner; dots mark the gradient's stops.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }

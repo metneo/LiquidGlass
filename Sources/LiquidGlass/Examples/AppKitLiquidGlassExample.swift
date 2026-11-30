@@ -130,6 +130,9 @@ private struct AppKitGlassPreview: View {
                             .frame(width: 140, height: 140)
                             .glassEffect(.regular.tint(.blue), in: .rect(cornerRadius: 16))
                     }
+                    .safeAreaInset(edge: .bottom) {
+                        Text("Native")
+                    }
                 }
 #endif
                 
@@ -143,6 +146,8 @@ private struct AppKitGlassPreview: View {
                         tintColor: .blue
                     )
                     .frame(width: 140, height: 140)
+                }.safeAreaInset(edge: .bottom) {
+                    Text("SwiftUI")
                 }
 
                 HStack(spacing: 24) {
@@ -157,10 +162,14 @@ private struct AppKitGlassPreview: View {
                     )
                     .frame(width: 140, height: 140)
                 }
+                .safeAreaInset(edge: .bottom) {
+                    Text("AppKit")
+                }
             }
             .padding(40)
         }
         .liquidGlassVersion(version)
+        .font(.headline)
     }
 }
 

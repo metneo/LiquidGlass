@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Document** | LiquidGlass UI Requirements |
-| **Version** | 1.3 |
-| **Date** | 2026-11-25 |
+| **Version** | 1.4 |
+| **Date** | 2026-11-30 |
 | **Status** | Proposed |
 | **Author** | LiquidGlass maintainers |
 | **Applies to** | v2.2.4+ (SwiftUI renderers, AppKit & UIKit renderers) |
@@ -16,6 +16,8 @@ This document specifies the **visual design requirements**, **parameter semantic
 > **Revision 1.2** removes the drop shadow from the AppKit/UIKit host views. They are embedded edge-to-edge in host containers, whose clipping cut any shadow drawn outside the view's bounds; elevation now belongs to the host container. The SwiftUI renderer keeps its shadow unchanged.
 >
 > **Revision 1.3** adds the inactive appearance (§5.8) and brings the AppKit/UIKit hosts to parity with the SwiftUI `InactiveGlass` stand-in, including automatic tracking of the host's active state.
+>
+> **Revision 1.4** stops the v27 lens highlight at the rounded corners: it now covers only the straight top and bottom edges, fading to zero at the corner tangents instead of wrapping around the corner arcs. The falloff curve is fitted to the straight span, so it still starts and ends at zero (REQ-UI-036/037).
 
 Every requirement has an identifier (`REQ-*`) and an acceptance test so it can be verified during development and review.
 
@@ -256,17 +258,17 @@ The v27 outline is a **dedicated look**: a horizontal "lens" highlight on the st
 | Property | Value |
 |---|---|
 | Lens stroke | Line width `1.2` pt, blend mode `plusLighter` |
-| Lens gradient (rounded rect / capsule) | Left→right: `strokeBase×0.3 @ 0`, `strokeBase×0.9 @ 0.5`, `strokeBase×0.3 @ 1` |
-| Lens geometry | Only the top and bottom outline segments, including the rounded corner arcs (`HorizontalEdges` path) |
+| Lens gradient (rounded rect / capsule) | Left→right, fitted to the straight span: transparent at both corner tangents, `strokeBase` at `0.5`. Sampled from the shared `StrokeFalloff` curve |
+| Lens geometry | Only the straight top and bottom segments, stopping at the corner tangents (`HorizontalEdges` path). The highlight fades to zero where each edge meets the rounded corner and does not extend into it |
 | Circle outline | Full circle, line width `1.2` pt: top→bottom `strokeBase`, transparent `@ 0.5`, `strokeBase` |
 | Dark border | Full outline, **centered** `.stroke(...)`, line width `1` pt, `Color.gray` (50% gray); alpha light `0.2`, dark `0.1`. Drawn outside the `plusLighter` group |
-| Platform-view note | AppKit/UIKit draw the lens at `2 ×` width clipped to the shape, so the full 1.2 pt sits inside. The gray border is a centered `1 pt` stroke rendered in a `2 pt` bleed margin around the shape, so both halves are visible exactly as in SwiftUI (clipping the border to the shape left only a 0.5 pt inner line that was barely visible, and a `2 pt` clipped border hid most of the lens). Border and lens colors match SwiftUI exactly (gray border `0.2`/`0.1`; lens ends `×0.3`). |
+| Platform-view note | AppKit/UIKit draw the lens at `2 ×` width clipped to the shape, so the full 1.2 pt sits inside. The gray border is a centered `1 pt` stroke rendered in a `2 pt` bleed margin around the shape, so both halves are visible exactly as in SwiftUI (clipping the border to the shape left only a 0.5 pt inner line that was barely visible, and a `2 pt` clipped border hid most of the lens). Border and lens colors match SwiftUI exactly (gray border `0.2`/`0.1`; the lens curve is fitted to the straight span in both). |
 | Base color `strokeBase` | Same as v26 except dark mode gray alpha `0.2` (instead of `0.3`) |
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| REQ-UI-036 | The lens highlight MUST appear only along the straight top and bottom edges and around the corner arcs — NOT along the vertical sides. | Screenshot: vertical sides show only the faint gray border. |
-| REQ-UI-037 | The lens gradient MUST brighten toward the horizontal center and fade at the corners. | The center stop alpha (0.9) is 3× the end stop alpha (0.3). |
+| REQ-UI-036 | The lens highlight MUST appear only along the straight top and bottom edges — NOT along the vertical sides and NOT extending into the rounded corners. It fades to zero where each edge meets a corner tangent. | Screenshot: vertical sides and corner arcs show only the faint gray border. |
+| REQ-UI-037 | The lens gradient MUST brighten toward the horizontal center and fade to zero before the corners. | The center stop reaches `strokeBase`; the stops at both corner tangents are transparent. |
 | REQ-UI-038 | Circles use the full-outline highlight (no straight edges). | Circle in v27 shows a full bright top/bottom ring. |
 | REQ-UI-039 | The full-outline gray border MUST be present around the entire shape in v27 only. | v26 shapes have no full border; v27 shapes do. |
 

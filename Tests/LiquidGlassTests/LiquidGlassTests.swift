@@ -186,19 +186,27 @@ func testStrokeFalloffFatter() async throws {
     #expect(alphas[1] < alphas[2])
 }
 
-@Test("StrokeFalloff holds the corner arcs at the tangent opacity")
-func testStrokeFalloffCornerWrap() async throws {
+@Test("StrokeFalloff is fitted to the straight span between the corner tangents")
+func testStrokeFalloffStraightSpan() async throws {
     let inset = 0.05
     let samples = StrokeFalloff.sampledAlphas(power: 5.6, cornerFraction: inset)
-    let edge = StrokeFalloff.alpha(at: inset, power: 5.6)
 
-    // Both ends are held at the tangent's opacity instead of fading to 0.
-    #expect(abs((samples.first?.alpha ?? -1) - edge) < 1e-12)
-    #expect(abs((samples.last?.alpha ?? -1) - edge) < 1e-12)
+    // The curve spans the straight edge: it starts and ends at zero exactly at
+    // the corner tangents, so the highlight stops before the rounded corners.
+    #expect(abs((samples.first?.location ?? -1) - inset) < 1e-12)
+    #expect(abs((samples.last?.location ?? -1) - (1 - inset)) < 1e-12)
+    #expect(abs(samples.first?.alpha ?? -1) < 1e-12)
+    #expect(abs(samples.last?.alpha ?? -1) < 1e-12)
+
+    // The peak stays at the middle of the straight edge.
+    let center = samples.min { abs($0.location - 0.5) < abs($1.location - 0.5) }
+    #expect(abs((center?.location ?? -1) - 0.5) < (1 / Double(StrokeFalloff.steps)))
+    #expect(abs((center?.alpha ?? -1) - StrokeFalloff.peak) < 1e-12)
 
     // Locations stay in ascending order so the gradient is well-formed.
     let locations = samples.map { $0.location }
     #expect(locations == locations.sorted())
+    #expect(samples.count == StrokeFalloff.steps + 1)
 }
 
 @Test("StrokeFalloff sampling spans the stroke")
