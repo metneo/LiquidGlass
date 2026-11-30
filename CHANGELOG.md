@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.8] - 2026-11-30
+
 ### Changed
 
 - **v27 lens highlight stops at the rounded corners.** The horizontal highlight now covers only the straight top and bottom edges, fading to zero where each edge meets the corner, instead of wrapping around the corner arcs. The shared `StrokeFalloff` curve is fitted to the straight span, so the SwiftUI, AppKit, and UIKit renderers still fade identically.
