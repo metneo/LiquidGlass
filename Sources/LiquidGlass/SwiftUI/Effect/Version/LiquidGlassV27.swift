@@ -7,8 +7,9 @@ import SwiftUI
 
 /// The Platform 27 glass renderer — a dedicated style.
 ///
-/// Internal. The inner body (material fill, tint wash, highlight, shadow) is
-/// identical to ``LiquidGlassV26``; only the decorative border stroke differs:
+/// Internal. The inner body (material fill, neutral highlight or tinted body,
+/// specular sheen, shadow) is identical to ``LiquidGlassV26``; only the
+/// decorative border stroke differs:
 /// the highlight runs along the straight top and bottom edges, stopping at the
 /// corner tangents, and fades from the middle of each edge toward the corners.
 /// A gray full-outline border frames the shape.
@@ -65,9 +66,13 @@ struct LiquidGlassV27: View {
         tintColor ?? .clear
     }
 
-    /// Slight bright/dark highlight depending on environment
+    /// Luminous sheen over the material.
+    ///
+    /// White in both appearances: the native glass reads lighter than its
+    /// backdrop in dark appearance too, so a black sheen (which darkens the
+    /// body) pulls the fallback away from the system look.
     private var highlightColor: Color {
-        colorScheme == .dark ? .black.opacity(0.7 * 0.6 * opacity) : .white.opacity(1.0 * opacity)
+        .white.opacity(colorScheme == .dark ? 0.55 * opacity : 1.0 * opacity)
     }
 
     /// Shadow color tuned for light/dark modes
@@ -75,10 +80,19 @@ struct LiquidGlassV27: View {
         colorScheme == .dark ? Color.black.opacity(0.1) : .black.opacity(0.05)
     }
 
-    /// Stroke base color (thin white-ish strokes in either mode)
+    /// Stroke base color for the decorative edge highlights.
+    ///
+    /// Dark appearance uses white: the previous mid-gray at low alpha read as
+    /// almost no edge over the dark body. The lens is additionally scaled by
+    /// ``StrokeFalloff``'s peak, so this base stays modest to keep the band
+    /// subtle. Tinted dark glass also uses white so the lens reads as a light
+    /// edge rather than another coat of the body color; light appearance keeps
+    /// the tint hue.
     private var strokeColor: Color {
-        tintColor?.opacity(0.3) ??
-        (colorScheme == .dark ? Color.gray.opacity(0.2) : Color.white)
+        if colorScheme == .dark {
+            return Color.white.opacity(0.5)
+        }
+        return tintColor?.opacity(0.3) ?? Color.white
     }
 
     /// Subtle gray full-outline border color.
@@ -88,9 +102,30 @@ struct LiquidGlassV27: View {
 
     // MARK: - Gradients and styles
 
-    /// Very subtle tint overlay to give the glass a hint of color.
-    private var tintGradient: some ShapeStyle {
-        color.opacity(0.2)
+    /// Strength of the tint wash, as a multiple of the tint's own alpha.
+    ///
+    /// Native tinted glass uses the tint almost as the body color — vivid and
+    /// close to opaque in light appearance, luminous in dark appearance — not
+    /// as a subtle cast.
+    private var tintWashOpacity: Double {
+        colorScheme == .dark ? 0.72 : 0.92
+    }
+
+    /// Additive tint lift used in dark appearance.
+    ///
+    /// The dark material is too dim for a source-over wash alone to reach the
+    /// native glass's luminosity, so a second `plusLighter` pass adds the tint
+    /// as light instead of simply replacing the backdrop with it.
+    private var tintLiftOpacity: Double {
+        colorScheme == .dark ? 0.3 : 0
+    }
+
+    /// Faint specular sheen painted over the tint.
+    ///
+    /// Tinted glass does not get the neutral body sheen (the tint is the body
+    /// color); a small white lift on top keeps it reading as glass.
+    private var tintedSheenOpacity: Double {
+        (colorScheme == .dark ? 0.18 : 0.06) * opacity
     }
 
     /// A simple highlight color (keeps the shape bright at the top area).
@@ -151,24 +186,42 @@ struct LiquidGlassV27: View {
         shape
             .shape
             .fill(.ultraThinMaterial)
-            // Tint overlay: soft colored wash
+            // Highlight: lifts the body so it reads as luminous glass. Tinted
+            // glass omits it — the tint itself is the body color.
             .overlay {
-                shape.shape.fill(tintGradient)
+                if tintColor == nil {
+                    shape.shape.fill(highlightGradient)
+                }
             }
-            // Highlight: adds a faint brightening to the shape
+            // Tint: colors the glass body the way the native `Glass.tint` does.
+            // The tint is the body color (not a wash under a white sheen), the
+            // dark-appearance lift keeps it luminous, and a faint specular
+            // sheen on top keeps it reading as glass.
             .overlay {
-                shape.shape.fill(highlightGradient)
+                if tintColor != nil {
+                    shape.shape.fill(color.opacity(tintWashOpacity))
+                    shape.shape.fill(color.opacity(tintLiftOpacity))
+                        .blendMode(.plusLighter)
+                    shape.shape.fill(Color.white.opacity(tintedSheenOpacity))
+                }
             }
             // Decorative stroke: the straight top and bottom edges get the
             // highlight (bright at the middle, fading out before the rounded
             // corners). A circle keeps a full outline highlight.
+            //
+            // The open `HorizontalEdges` path cannot use `strokeBorder`: that
+            // insets, strokes, and then clips to the shape's *fill* region —
+            // which is empty for an open path, erasing the whole highlight.
+            // Insetting the path by half the line width and using a centered
+            // `stroke` places the full line inside the shape instead.
             .overlay {
                 Group {
                     switch shape {
                     case .roundedRect(let cornerRadius):
                         GeometryReader { proxy in
                             HorizontalEdges(cornerRadius: cornerRadius)
-                                .strokeBorder(
+                                .inset(by: Self.strokeLineWidth / 2)
+                                .stroke(
                                     lensGradient(cornerRadius: cornerRadius, size: proxy.size),
                                     lineWidth: Self.strokeLineWidth
                                 )
@@ -180,7 +233,8 @@ struct LiquidGlassV27: View {
                     case .capsule:
                         GeometryReader { proxy in
                             HorizontalEdges(cornerRadius: proxy.size.height / 2)
-                                .strokeBorder(
+                                .inset(by: Self.strokeLineWidth / 2)
+                                .stroke(
                                     lensGradient(
                                         cornerRadius: proxy.size.height / 2,
                                         size: proxy.size

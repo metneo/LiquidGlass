@@ -7,9 +7,9 @@ import SwiftUI
 
 /// The Platform 26 glass renderer — the original `LiquidGlass` look.
 ///
-/// Internal. Owns the shared rendering implementation (material fill, gradient
-/// highlight, border stroke, soft shadow) used below Platform 26 for `.v26`
-/// targets. Tune the v26 visuals here.
+/// Internal. Owns the shared rendering implementation (material fill, neutral
+/// highlight / tinted body, border stroke, soft shadow) used below Platform 26
+/// for `.v26` targets. Tune the v26 visuals here.
 ///
 /// Note: `lightAngle` is accepted (to match the shared renderer signature) but
 /// ignored by this renderer, which uses its own angular-gradient strokes.
@@ -56,9 +56,13 @@ struct LiquidGlassV26: View {
         tintColor ?? .clear
     }
 
-    /// Slight bright/dark highlight depending on environment
+    /// Luminous sheen over the material.
+    ///
+    /// White in both appearances: the native glass reads lighter than its
+    /// backdrop in dark appearance too, so a black sheen (which darkens the
+    /// body) pulls the fallback away from the system look.
     private var highlightColor: Color {
-        colorScheme == .dark ? .black.opacity(0.7 * 0.6 * opacity) : .white.opacity(1.0 * opacity)
+        .white.opacity(colorScheme == .dark ? 0.55 * opacity : 1.0 * opacity)
     }
 
     /// Shadow color tuned for light/dark modes
@@ -66,17 +70,46 @@ struct LiquidGlassV26: View {
         colorScheme == .dark ? Color.black.opacity(0.1) : .black.opacity(0.05)
     }
 
-    /// Stroke base color (thin white-ish strokes in either mode)
+    /// Stroke base color for the decorative edge highlight.
+    ///
+    /// Dark appearance uses a brighter white: the previous mid-gray at low
+    /// alpha read as almost no edge over the dark body, while the native glass
+    /// keeps a clearly visible rim. Tinted dark glass also uses white so the
+    /// rim reads as a light edge rather than another coat of the body color;
+    /// light appearance keeps the tint hue.
     private var strokeColor: Color {
-        tintColor?.opacity(0.3) ??
-        (colorScheme == .dark ? Color.gray.opacity(0.3) : Color.white)
+        if colorScheme == .dark {
+            return Color.white.opacity(0.5)
+        }
+        return tintColor?.opacity(0.3) ?? Color.white
     }
 
     // MARK: - Gradients and styles
 
-    /// Very subtle tint overlay to give the glass a hint of color.
-    private var tintGradient: some ShapeStyle {
-        color.opacity(0.2)
+    /// Strength of the tint wash, as a multiple of the tint's own alpha.
+    ///
+    /// Native tinted glass uses the tint almost as the body color — vivid and
+    /// close to opaque in light appearance, luminous in dark appearance — not
+    /// as a subtle cast.
+    private var tintWashOpacity: Double {
+        colorScheme == .dark ? 0.72 : 0.92
+    }
+
+    /// Additive tint lift used in dark appearance.
+    ///
+    /// The dark material is too dim for a source-over wash alone to reach the
+    /// native glass's luminosity, so a second `plusLighter` pass adds the tint
+    /// as light instead of simply replacing the backdrop with it.
+    private var tintLiftOpacity: Double {
+        colorScheme == .dark ? 0.3 : 0
+    }
+
+    /// Faint specular sheen painted over the tint.
+    ///
+    /// Tinted glass does not get the neutral body sheen (the tint is the body
+    /// color); a small white lift on top keeps it reading as glass.
+    private var tintedSheenOpacity: Double {
+        (colorScheme == .dark ? 0.18 : 0.06) * opacity
     }
 
     /// A simple highlight color (keeps the shape bright at the top area).
@@ -137,13 +170,24 @@ struct LiquidGlassV26: View {
         shape
             .shape
             .fill(.ultraThinMaterial)
-            // Tint overlay: soft colored wash
+            // Highlight: lifts the body so it reads as luminous glass. Tinted
+            // glass omits it — the tint itself is the body color.
             .overlay {
-                shape.shape.fill(tintGradient)
+                if tintColor == nil {
+                    shape.shape.fill(highlightGradient)
+                }
             }
-            // Highlight: adds a faint brightening to the shape
+            // Tint: colors the glass body the way the native `Glass.tint` does.
+            // The tint is the body color (not a wash under a white sheen), the
+            // dark-appearance lift keeps it luminous, and a faint specular
+            // sheen on top keeps it reading as glass.
             .overlay {
-                shape.shape.fill(highlightGradient)
+                if tintColor != nil {
+                    shape.shape.fill(color.opacity(tintWashOpacity))
+                    shape.shape.fill(color.opacity(tintLiftOpacity))
+                        .blendMode(.plusLighter)
+                    shape.shape.fill(Color.white.opacity(tintedSheenOpacity))
+                }
             }
             // Decorative strokes: vary by shape to match edges
             .overlay {

@@ -90,7 +90,7 @@ LiquidGlass(shape: .roundedRect(cornerRadius: 14))
 ```
 
 - **`opacity`** — density of the glass (default `0.6`). Higher = more opaque.
-- **`tint`** — optional color cast; `nil` uses the library's built-in highlight color.
+- **`tint`** — optional glass body color (the native `Glass.tint` look); `nil` uses the library's built-in neutral highlight.
 - **`hoverEffect`** — macOS only; adds a shape-matched fill while the pointer hovers.
 - **`angle`** — a `LightAngle`: `.topLeading` (default), `.bottomTrailing`, `.none`, `.all`.
 

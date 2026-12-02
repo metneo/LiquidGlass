@@ -115,7 +115,7 @@ It also applies to glass controls, such as `Button.glassStyleButton(shape:promin
 .liquidGlass(
     shape: .capsule,
     opacity: 0.7,          // 0–1, density of the glass (default 0.6)
-    tint: .blue,           // optional color cast
+    tint: .blue,           // optional glass body color
     hoverEffect: true,     // shape-matched hover fill (macOS only)
     angle: .topLeading     // LightAngle: .topLeading, .bottomTrailing, .none, .all
 )
@@ -166,7 +166,7 @@ LiquidGlass also ships SwiftUI-free renderers for **AppKit** (macOS) and **UIKit
 The pieces, all part of the `LiquidGlass` module:
 
 - **`LiquidGlassShape`** – SwiftUI-free shape model (`roundedRect`, `circle`, `capsule`) producing `CGPath`s
-- **`LiquidGlassRenderer`** – Quartz drawing of the whole effect: tint wash, highlight fill, v26/v27 outline strokes, gray border
+- **`LiquidGlassRenderer`** – Quartz drawing of the whole effect: neutral highlight / tinted body, v26/v27 outline strokes, gray border
 - **`LiquidGlassView`** – the platform host: an `NSView` on macOS and a `UIView` on iOS/tvOS that clips a system material to the shape and paints the renderer on top
 
 ### AppKit (macOS)
@@ -204,7 +204,7 @@ view.addLiquidGlassBackground(shape: .roundedRect(cornerRadius: 16))
 
 While the host window or scene is inactive, both platform views replace the material treatment with the same flat, opaque neutral fill and hairline border the SwiftUI renderers use. AppKit tracks the key window and UIKit tracks `UITraitCollection.activeAppearance`; set `appearsActiveOverride` to pin the appearance for previews or snapshots.
 
-The platform views mirror the SwiftUI fallback layer for layer — a system material clipped to the shape, a soft tint wash, a highlight fill, then the v26 angular outline or the v27 lens highlight + gray border — all adapting to light/dark appearance. They intentionally draw **no drop shadow**: they are normally embedded edge-to-edge in a host container, whose clipping would cut a shadow extending past the view's bounds. Apply elevation on the container instead (see the [AppKit & UIKit guide](Sources/LiquidGlass/Documentation.docc/AppKitAndUIKit.md)). AppKit follows an appearance-matched default (`.headerView` in light, `.popover` in dark) chosen to best match SwiftUI's `.ultraThinMaterial`, and eases the light-appearance frosting to 65% opacity so it reads as translucent as SwiftUI; UIKit uses `.systemUltraThinMaterial`, which already matches. Both views expose `glass.frostingOpacity` for finer control (`nil` = default, lower = more see-through), and assigning an AppKit material pins it. The AppKit view also supports the macOS pointer-hover fill (`hoverEffect`), matching the SwiftUI `hoverEffect` option; UIKit has no hover, like SwiftUI on iOS.
+The platform views mirror the SwiftUI fallback layer for layer — a system material clipped to the shape, a neutral highlight (or, with a tint, the tint as the glass body color), then the v26 angular outline or the v27 lens highlight + gray border — all adapting to light/dark appearance. They intentionally draw **no drop shadow**: they are normally embedded edge-to-edge in a host container, whose clipping would cut a shadow extending past the view's bounds. Apply elevation on the container instead (see the [AppKit & UIKit guide](Sources/LiquidGlass/Documentation.docc/AppKitAndUIKit.md)). AppKit follows an appearance-matched default (`.headerView` in light, `.popover` in dark) chosen to best match SwiftUI's `.ultraThinMaterial`, and eases the light-appearance frosting to 65% opacity so it reads as translucent as SwiftUI; UIKit uses `.systemUltraThinMaterial`, which already matches. Both views expose `glass.frostingOpacity` for finer control (`nil` = default, lower = more see-through), and assigning an AppKit material pins it. The AppKit view also supports the macOS pointer-hover fill (`hoverEffect`), matching the SwiftUI `hoverEffect` option; UIKit has no hover, like SwiftUI on iOS.
 
 > **Note:** Core Graphics has no native conic gradient, so the v26 angular outline is drawn as a fine fan of gradient wedges. It reads as smooth on thin outlines, but won't be pixel-identical to SwiftUI's `AngularGradient`.
 

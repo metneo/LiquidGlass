@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Document** | LiquidGlass UI Requirements |
-| **Version** | 1.4 |
-| **Date** | 2026-11-30 |
+| **Version** | 1.6 |
+| **Date** | 2026-12-02 |
 | **Status** | Proposed |
 | **Author** | LiquidGlass maintainers |
 | **Applies to** | v2.2.4+ (SwiftUI renderers, AppKit & UIKit renderers) |
@@ -18,6 +18,10 @@ This document specifies the **visual design requirements**, **parameter semantic
 > **Revision 1.3** adds the inactive appearance (§5.8) and brings the AppKit/UIKit hosts to parity with the SwiftUI `InactiveGlass` stand-in, including automatic tracking of the host's active state.
 >
 > **Revision 1.4** stops the v27 lens highlight at the rounded corners: it now covers only the straight top and bottom edges, fading to zero at the corner tangents instead of wrapping around the corner arcs. The falloff curve is fitted to the straight span, so it still starts and ends at zero (REQ-UI-036/037).
+>
+> **Revision 1.5** aligns tinted glass with the native Liquid Glass design. The neutral sheen is now **white in both appearances** (the native glass reads lighter than its backdrop, including in dark mode, where a black sheen inverted that relationship), and tinted glass no longer uses that sheen as its body: the tint itself is the body color, painted at 92% (light) / 72% (dark) of the tint's alpha, with a 30% additive (`plusLighter`) lift in dark appearance and a faint white specular sheen on top (REQ-UI-002/026/028).
+>
+> **Revision 1.6** makes the dark-appearance edge highlight readable. The dark `strokeBase` was a mid-gray at 0.2–0.3 alpha (≈10% effective after the v26 gradient stops), which read as almost no edge over the dark body; it is now **white** (v26 alpha `0.5`, v27 alpha `0.9`). Revision 1.6 also records the v27 lens fix: the SwiftUI renderer used `strokeBorder` on the open `HorizontalEdges` path, which clips to the (empty) fill region and erased the whole highlight; it now insets the path and uses a centered `.stroke` at the original `1.2` pt width (REQ-UI-033/036/037).
 
 Every requirement has an identifier (`REQ-*`) and an acceptance test so it can be verified during development and review.
 
@@ -75,8 +79,10 @@ UI/UX reviewers, maintainers, and implementers of the renderer stacks. It also s
 | **Platform 26** | iOS 26 / macOS 26 (also tvOS/watchOS 26), where the native `glassEffect(in:)` exists. |
 | **Custom renderer** | The `LiquidGlass`-based implementation used below Platform 26 (or forced via `forceToCustomLiquidGlass()`; deprecated alias `liquidGlassUsesSystemImplementation(false)`). |
 | **Backdrop** | The system material or blur that produces the frosting. |
-| **Tint wash** | A soft, low-alpha color overlay giving the glass a color cast. |
-| **Highlight fill** | A white (light mode) or black (dark mode) sheen over the glass that makes it read as glossy. |
+| **Tint wash** | The tint used as the glass body color (near-opaque in light appearance, luminous in dark). |
+| **Tint lift** | An additive (`plusLighter`) pass of the tint, used in dark appearance so the tinted body stays luminous. |
+| **Specular sheen** | A faint white lift over tinted glass, keeping it reading as glass. |
+| **Highlight fill** | A white sheen over the material that makes untinted glass read as luminous. |
 | **Outline / stroke** | The decorative edge lighting around the shape (`v26` angular gradient or `v27` lens highlight + gray border). |
 | **LightAngle** | `topLeading`, `bottomTrailing`, `none`, `all` — retained for API compatibility. The current v26/v27 renderers accept it but derive their highlight geometry from the shape, so it does not change the rendered look. |
 | **Version** | `.v26` (original look) or `.v27` (dedicated look), selected via `liquidGlassVersion(_:)` (default `.v26`). It selects the **custom fallback** look; Platform 26+ still prefers the native effect unless the custom renderer is forced. |
@@ -91,11 +97,18 @@ The glass effect is produced by a fixed layer stack. The stack MUST be rendered 
 
 ```
 1. Backdrop      — system material (frost), clipped to the shape
-2. Tint wash     — tint × 0.2 alpha, clipped to the shape
-3. Highlight     — white/black fill, clipped to the shape
-4. Outline       — v26: angular-gradient stroke
+
+   Untinted glass:
+2. Highlight     — white sheen, clipped to the shape
+
+   Tinted glass (the tint is the body color instead of the neutral sheen):
+2. Tint wash     — tint × 0.92 (light) / × 0.72 (dark) alpha, clipped to the shape
+3. Tint lift     — dark appearance only: tint × 0.3 alpha, `plusLighter`
+4. Specular      — white × 0.06 (light) / × 0.18 (dark) alpha × opacity, on top
+
+5. Outline       — v26: angular-gradient stroke
                    v27: horizontal lens stroke, then a full-outline gray border
-5. Shadow        — soft black drop shadow behind the whole composite
+6. Shadow        — soft black drop shadow behind the whole composite
                    (SwiftUI renderer only; the AppKit/UIKit hosts omit it — §5.4)
 ```
 
@@ -104,7 +117,7 @@ When the host is inactive, the entire stack is replaced by the opaque stand-in i
 | ID | Requirement | Acceptance |
 |---|---|---|
 | REQ-UI-001 | The effect MUST be drawn with system materials, gradients, and shadows; no Metal/shader code is permitted. | Source review: no `MTKView`, `MTL*`, or `.layer` `CALayer` shader source in the render stack. |
-| REQ-UI-002 | The layer stack in §4.1 MUST be composited in the listed order. | Visual test: a tinted, highlighted shape shows the tint beneath the highlight. |
+| REQ-UI-002 | The layer stack in §4.1 MUST be composited in the listed order: untinted glass lifts the material with the white sheen; tinted glass uses the tint as its body color. | Visual test: tinted glass reads as a saturated, near-opaque colored body, while untinted glass reads as a lifted neutral surface. |
 | REQ-UI-003 | Each renderer stack (SwiftUI, AppKit, UIKit) MUST implement the same stack, except that the platform hosts omit the drop shadow (§5.4). | Side-by-side screenshots of all three renderers at the same size/params differ only by implementation tolerance (see §11.2) and the platform views' missing shadow. |
 
 ### 4.2 Shapes
@@ -122,7 +135,7 @@ When the host is inactive, the entire stack is replaced by the opaque stand-in i
 | Param | Default | Semantics |
 |---|---|---|
 | `opacity` | `0.6` | Gloss density. Range `0…1`. Scales the highlight fill (see REQ-UI-010). |
-| `tint` | `nil` | Optional color cast. When `nil` the glass stays neutral. Also colors the outline base when set (§5.5). |
+| `tint` | `nil` | Optional glass body color, matching the native `Glass.tint` design (§5.2). When `nil` the glass stays neutral. Also colors the outline base when set (§5.5). |
 | `lightAngle` | `.topLeading` | Accepted for API compatibility. The current v26/v27 renderers ignore it; their highlight geometry is derived from the shape. |
 | `version` | `.v26` | Selects the custom fallback look: `.v26` angular outline, `.v27` lens + gray border. On Platform 26+ the native `glassEffect(in:)` is used unless the custom renderer is forced. |
 
@@ -190,24 +203,28 @@ All values below are authoritative for both the SwiftUI and AppKit/UIKit impleme
 
 | Step | Value |
 |---|---|
-| Fill | `tint` at alpha `tint.alpha × 0.2` |
-| Composition | direct (source-over) |
+| Fill | `tint` at alpha `tint.alpha × 0.92` (light) / `tint.alpha × 0.72` (dark) |
+| Composition | direct (source-over), over the material; the neutral §5.3 sheen is omitted for tinted glass |
+| Dark-appearance lift | `tint` at alpha `tint.alpha × 0.3`, `plusLighter`, drawn after the wash |
+| Specular sheen | White at alpha `0.06 × opacity` (light) / `0.18 × opacity` (dark), drawn on top |
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| REQ-UI-026 | With a tint set, the shape shows a subtle color cast at 20% of the tint's alpha. | Color-pick the interior over a neutral background; hue matches the tint at ≈20% alpha. |
-| REQ-UI-027 | The wash MUST be independent of `opacity` (per the SwiftUI implementation). | Changing `opacity` alone does not alter the wash. |
+| REQ-UI-026 | With a tint set, the tint MUST be the glass body color — vivid and near-opaque in light appearance, luminous in dark appearance — not a subtle cast: 92% of the tint's alpha in light and 72% in dark, a 30% additive lift in dark, and a faint white specular on top. | Color-pick the interior over a neutral background: the hue matches the tint, the channel spread is clearly saturated, and in dark appearance the body reads brighter than the neutral backdrop rather than collapsing into it. |
+| REQ-UI-027 | The wash MUST be independent of `opacity` (per the SwiftUI implementation); only the specular sheen scales with `opacity`. | Changing `opacity` alone does not alter the wash. |
 
-### 5.3 Highlight fill
+### 5.3 Highlight fill (untinted glass)
+
+Tinted glass uses the tint as its body color instead (§5.2); its only white overlay is the faint specular sheen.
 
 | Mode | Alpha formula |
 |---|---|
 | Light | `highlightAlpha = (1.0 × opacity) × 0.75` → white fill |
-| Dark | `highlightAlpha = (0.7 × 0.6 × opacity) × 0.75` → black fill |
+| Dark | `highlightAlpha = (0.55 × opacity) × 0.75` → white fill |
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| REQ-UI-028 | At default `opacity = 0.6`, the light-mode highlight renders white at ~0.45 alpha. | Sample matches within ±0.05 alpha. |
+| REQ-UI-028 | For untinted glass at default `opacity = 0.6`, the highlight renders white at ~0.45 alpha in light appearance and ~0.25 alpha in dark appearance. | Sample matches within ±0.05 alpha. |
 | REQ-UI-029 | The highlight MUST be clipped to the shape (no sheen beyond the shape's edges). | Screenshot review. |
 
 ### 5.4 Soft shadow
@@ -238,7 +255,7 @@ The v26 outline is the **original look**: a 5-stop angular gradient stroked arou
 | Property | Value |
 |---|---|
 | Stroke | Full shape path, **centered** `.stroke(...)` (half of the 1 pt line falls outside the shape), blend mode `plusLighter`, not clipped by SwiftUI |
-| Base color `strokeBase` | `tint` set: `tint` at alpha `0.3`; else light: white; dark: gray(0.5) at alpha `0.3` |
+| Base color `strokeBase` | `tint` set in light appearance: `tint` at alpha `0.3`; light untinted: white; **dark: white at alpha `0.5`** (both tinted and untinted) |
 | High stop | `strokeBase` at alpha `× 0.7` |
 | Low stop | `strokeBase` at alpha `× 0.1` |
 | Cross-stack parity | SwiftUI keeps its centered stroke unclipped. AppKit/UIKit draw the same centered stroke at `2 ×` width and clip it to the shape, so the visible 1 pt sits fully inside. Stop alphas are identical across stacks (no scaling). |
@@ -259,11 +276,11 @@ The v27 outline is a **dedicated look**: a horizontal "lens" highlight on the st
 |---|---|
 | Lens stroke | Line width `1.2` pt, blend mode `plusLighter` |
 | Lens gradient (rounded rect / capsule) | Left→right, fitted to the straight span: transparent at both corner tangents, `strokeBase` at `0.5`. Sampled from the shared `StrokeFalloff` curve |
-| Lens geometry | Only the straight top and bottom segments, stopping at the corner tangents (`HorizontalEdges` path). The highlight fades to zero where each edge meets the rounded corner and does not extend into it |
+| Lens geometry | Only the straight top and bottom segments, stopping at the corner tangents (`HorizontalEdges` path). The highlight fades to zero where each edge meets the rounded corner and does not extend into it. SwiftUI insets the open path by half the line width and uses a centered `.stroke`; `strokeBorder` must not be used because it clips to the shape's fill region, which is empty for an open path and erases the highlight |
 | Circle outline | Full circle, line width `1.2` pt: top→bottom `strokeBase`, transparent `@ 0.5`, `strokeBase` |
 | Dark border | Full outline, **centered** `.stroke(...)`, line width `1` pt, `Color.gray` (50% gray); alpha light `0.2`, dark `0.1`. Drawn outside the `plusLighter` group |
-| Platform-view note | AppKit/UIKit draw the lens at `2 ×` width clipped to the shape, so the full 1.2 pt sits inside. The gray border is a centered `1 pt` stroke rendered in a `2 pt` bleed margin around the shape, so both halves are visible exactly as in SwiftUI (clipping the border to the shape left only a 0.5 pt inner line that was barely visible, and a `2 pt` clipped border hid most of the lens). Border and lens colors match SwiftUI exactly (gray border `0.2`/`0.1`; the lens curve is fitted to the straight span in both). |
-| Base color `strokeBase` | Same as v26 except dark mode gray alpha `0.2` (instead of `0.3`) |
+| Platform-view note | AppKit/UIKit draw the lens at `2 ×` the visible width clipped to the shape, so the full band sits inside. The gray border is a centered `1 pt` stroke rendered in a `2 pt` bleed margin around the shape, so both halves are visible exactly as in SwiftUI (clipping the border to the shape left only a 0.5 pt inner line that was barely visible, and a `2 pt` clipped border hid most of the lens). Border and lens colors match SwiftUI exactly (gray border `0.2`/`0.1`; the lens curve is fitted to the straight span in both). |
+| Base color `strokeBase` | Light appearance: same as v26 (`tint × 0.3` when tinted, else white). **Dark appearance: white at alpha `0.9`** (the lens is scaled by the `StrokeFalloff` peak, so it needs a higher base than v26's full outline) |
 
 | ID | Requirement | Acceptance |
 |---|---|---|

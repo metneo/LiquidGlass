@@ -5,6 +5,18 @@ All notable changes to LiquidGlass will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Tinted glass now follows the native Liquid Glass tint design.** The tint was a 20% source-over wash drawn *under* a dark-appearance black sheen, so a vivid tint such as `Color.blue` collapsed to navy next to the native `glassEffect(...).tint(...)`. Tinted glass now uses the tint as its body color: 92% (light) / 72% (dark) of the tint's alpha, a 30% additive (`plusLighter`) lift in dark appearance for luminosity, and a faint white specular sheen on top. Untinted glass keeps a neutral white sheen, now white in dark appearance too (a black sheen made dark-mode glass darker than its backdrop, unlike the native glass). Applied to `LiquidGlassV26`, `LiquidGlassV27`, and the shared AppKit/UIKit `LiquidGlassRenderer`, so all three stacks stay in parity. `UIRequirements.md` was updated to match (revision 1.6).
+
+### Fixed
+
+- **The v27 lens highlight now renders in SwiftUI.** `LiquidGlassV27` stroked its open `HorizontalEdges` path with `strokeBorder`, which insets, strokes, and then clips to the shape's *fill* region — empty for an open path — so the entire lens highlight was clipped away, leaving only the gray border. The renderer now insets the path by half the line width and uses a centered `.stroke`.
+- **AppKit/UIKit glass fills now actually render.** `LiquidGlassRenderer.drawShapeFill` clipped to the shape path and then called `fillPath()`, but `CGContext.clip()` resets the current path — so the tint wash and highlight fill were never painted in the platform renderers. The tinted AppKit/UIKit glass was effectively untinted (and the neutral highlight missing). Fills now draw the path directly.
+- **Dark-appearance edge highlight is clearly visible.** The dark `strokeBase` was a mid-gray at 0.2–0.3 alpha (about 10% effective), so the glass rim nearly disappeared against the dark body. It is now white — v26 at `0.5` alpha, v27 at `0.9` — applied to all three renderer stacks. The v27 lens keeps its original 1.2 pt width; it only needed the clipping fix above to render at all.
+
 ## [2.2.9] - 2026-12-02
 
 ### Changed

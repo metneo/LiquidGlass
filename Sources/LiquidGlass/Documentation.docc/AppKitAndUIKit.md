@@ -123,11 +123,11 @@ The v27 border is a centered stroke, so its outer half renders just outside the 
 The platform views share one fixed layer stack with the SwiftUI renderer:
 
 1. System material, clipped to the shape
-2. Tint wash (`tint` × 0.2 alpha)
-3. Highlight fill (white in light appearance, black in dark)
-4. Outline (`.v26` or `.v27`)
+2. Untinted glass: neutral white sheen (light and dark appearance)
+   Tinted glass: the tint as the body color (`tint × 0.92` light, `× 0.72` dark), a `plusLighter` tint lift in dark appearance (`× 0.3`), and a faint white specular sheen on top (`× 0.06` light, `× 0.18` dark, scaled by `opacity`)
+3. Outline (`.v26` or `.v27`)
 
-The SwiftUI renderer adds a fifth layer — a soft drop shadow behind the composite. The platform views deliberately omit it: they are normally embedded edge-to-edge in a host container, and the container's clipping would cut a shadow drawn outside the view's bounds. Apply elevation on the host container instead:
+The SwiftUI renderer adds one more layer — a soft drop shadow behind the composite. The platform views deliberately omit it: they are normally embedded edge-to-edge in a host container, and the container's clipping would cut a shadow drawn outside the view's bounds. Apply elevation on the host container instead:
 
 ```swift
 let shape = LiquidGlassShape.roundedRect(cornerRadius: 16)

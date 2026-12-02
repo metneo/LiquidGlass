@@ -23,8 +23,9 @@ struct GradientStop {
 /// Quartz-only renderer for the Liquid Glass effect.
 ///
 /// Re-implements the drawing performed by the SwiftUI v26/v27 renderers —
-/// tint wash, highlight fill, decorative outline strokes and full-outline border —
-/// using nothing but Core Graphics. The frosted backdrop is *not* drawn here:
+/// neutral highlight for untinted glass (or the tinted body for tinted glass),
+/// decorative outline strokes and full-outline border — using nothing but Core
+/// Graphics. The frosted backdrop is *not* drawn here:
 /// the host ``LiquidGlassView`` (AppKit or UIKit) owns a system material/blur
 /// view clipped to the shape, and this renderer paints the accent layers on
 /// top of it.
@@ -108,8 +109,16 @@ public struct LiquidGlassRenderer {
 
         let strokeBase = baseStrokeColor()
 
-        drawShapeFill(context, path: path, color: tintWashColor())
-        drawShapeFill(context, path: path, color: highlightFillColor())
+        // Matches the SwiftUI renderers: untinted glass gets a luminous neutral
+        // sheen; tinted glass uses the tint as its body color, with an additive
+        // lift in dark appearance and a faint specular sheen on top.
+        if tint == nil {
+            drawShapeFill(context, path: path, color: highlightFillColor())
+        } else {
+            drawShapeFill(context, path: path, color: tintWashColor())
+            drawShapeFill(context, path: path, color: tintLiftColor(), blendMode: .plusLighter)
+            drawShapeFill(context, path: path, color: tintedSheenColor())
+        }
 
         switch style {
         case .v26:
@@ -165,36 +174,66 @@ public struct LiquidGlassRenderer {
 
     // MARK: - Base fills
 
-    /// Soft tinted wash over the material (`tint.opacity(0.2)` in SwiftUI).
+    /// The tint as the glass body color (`tint × 0.92` in light appearance,
+    /// `tint × 0.72` in dark), matching the SwiftUI renderers.
     private func tintWashColor() -> CGColor? {
         guard let tint = tint, tint.alpha > 0 else { return nil }
-        return Self.withAlpha(tint, tint.alpha * 0.2)
+        return Self.withAlpha(tint, tint.alpha * (isDark ? 0.72 : 0.92))
     }
 
-    /// The sheen that brightens the glass (`highlightColor.opacity(0.75)`).
+    /// Additive tint lift for dark appearance (`tint × 0.3`), keeping the
+    /// tinted body as luminous as the native glass.
+    private func tintLiftColor() -> CGColor? {
+        guard isDark, let tint = tint, tint.alpha > 0 else { return nil }
+        return Self.withAlpha(tint, tint.alpha * 0.3)
+    }
+
+    /// Faint white specular sheen over the tint (`× 0.06` light, `× 0.18`
+    /// dark, scaled by `opacity`).
+    private func tintedSheenColor() -> CGColor {
+        CGColor(gray: 1, alpha: (isDark ? 0.18 : 0.06) * opacity)
+    }
+
+    /// The neutral sheen that brightens untinted glass
+    /// (`highlightColor.opacity(0.75)`).
+    ///
+    /// White in both appearances — a dark sheen would darken the glass body,
+    /// while the native glass reads lighter than its backdrop.
     private func highlightFillColor() -> CGColor {
-        let gloss = isDark ? 0.7 * 0.6 * opacity : 1.0 * opacity
+        let gloss = (isDark ? 0.55 : 1.0) * opacity
         let alpha = gloss * 0.75
-        return CGColor(gray: isDark ? 0 : 1, alpha: alpha)
+        return CGColor(gray: 1, alpha: alpha)
     }
 
-    private func drawShapeFill(_ context: CGContext, path: CGPath, color: CGColor?) {
+    private func drawShapeFill(
+        _ context: CGContext, path: CGPath, color: CGColor?, blendMode: CGBlendMode = .normal
+    ) {
         guard let color = color else { return }
         context.saveGState()
+        // Fill the path directly. Clipping to it first would clear the current
+        // path (`CGContext.clip()` resets it), leaving `fillPath()` with
+        // nothing to paint.
         context.addPath(path)
-        context.clip()
         context.setFillColor(color)
+        context.setBlendMode(blendMode)
         context.fillPath()
         context.restoreGState()
     }
 
     /// Base outline color, matching each renderer's `strokeColor`.
+    ///
+    /// Dark appearance uses white so the rim stays clearly visible over the
+    /// dark body (the previous mid-gray at low alpha read as almost no edge).
+    /// Tinted dark glass also uses white; light appearance keeps the tint hue
+    /// for tinted glass.
     private func baseStrokeColor() -> CGColor {
+        if isDark {
+            return CGColor(gray: 1, alpha: 0.5)
+        }
         if let tint = tint {
             return Self.withAlpha(tint, tint.alpha * 0.3)
         }
-        let grayAlpha = isDark ? (style == .v26 ? 0.3 : 0.2) : 1.0
-        return CGColor(gray: isDark ? 0.5 : 1.0, alpha: grayAlpha)
+        return CGColor(gray: 1, alpha: 1)
     }
 
     // MARK: - V26 outline (angular gradient)
@@ -219,13 +258,12 @@ public struct LiquidGlassRenderer {
         let radius = sqrt(bounds.width * bounds.width + bounds.height * bounds.height)
 
         context.saveGState()
-        // The host view clips drawing at its bounds, which would shave the
-        // outer half off a centered stroke and leave a ragged sub-pixel line.
-        // Clip to the shape and stroke at twice the width instead so a crisp,
-        // full-width border remains inside the shape.
-        context.addPath(path)
-        context.clip()
-        Self.clipStrokedPath(context, path: path, lineWidth: 2, blendMode: .plusLighter)
+        // Match SwiftUI's centered, unclipped 1 pt stroke exactly (half the
+        // line falls outside the shape). The decoration view's bleed margin
+        // leaves room for the outer half, so this needs no shape clip — and
+        // doubling the width instead would make the rim twice as thick (and
+        // therefore much brighter) than the SwiftUI renderer's.
+        Self.clipStrokedPath(context, path: path, lineWidth: 1, blendMode: .normal)
         // SwiftUI measures angular-gradient angles in its y-down coordinate
         // space; this renderer draws y-up. Mirror the start angle and the
         // sweep direction so the highlight lands in the same visual corner.
@@ -278,9 +316,9 @@ public struct LiquidGlassRenderer {
     private func drawV27Outline(
         _ context: CGContext, bounds: CGRect, path: CGPath, strokeBase: CGColor
     ) {
-        // SwiftUI draws this highlight with `strokeBorder`, i.e. fully inside
-        // the shape. A centered stroke clipped to the shape reproduces that,
-        // so double the width to leave the full 1.2 pt inside the bounds.
+        // SwiftUI draws this highlight inside the shape. A centered stroke
+        // clipped to the shape reproduces that, so double the width to leave
+        // the full 1.2 pt band inside the bounds.
         let visibleWidth: CGFloat = 1.2
         let lineWidth = visibleWidth * 2
 
@@ -294,7 +332,7 @@ public struct LiquidGlassRenderer {
                 GradientStop(color: Self.withAlpha(strokeBase, 0), location: 0.5),
                 GradientStop(color: strokeBase, location: 1),
             ]
-            Self.clipStrokedPath(context, path: path, lineWidth: lineWidth, blendMode: .plusLighter)
+            Self.clipStrokedPath(context, path: path, lineWidth: lineWidth, blendMode: .normal)
             Self.drawLinearGradient(
                 in: context,
                 stops: stops,
@@ -339,7 +377,7 @@ public struct LiquidGlassRenderer {
         let radius = min(cornerRadius, min(bounds.width, bounds.height) / 2)
         let cornerFraction = bounds.width > 0 ? Double(radius / bounds.width) : 0
         let stops = Self.lensHighlightStops(base: strokeBase, cornerFraction: cornerFraction)
-        Self.clipStrokedPath(context, path: edges, lineWidth: lineWidth, blendMode: .plusLighter)
+        Self.clipStrokedPath(context, path: edges, lineWidth: lineWidth, blendMode: .normal)
         Self.drawLinearGradient(
             in: context,
             stops: stops,

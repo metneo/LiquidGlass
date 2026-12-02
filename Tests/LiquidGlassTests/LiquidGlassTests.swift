@@ -294,6 +294,48 @@ func testInactiveRendererIgnoresParameters() throws {
     #expect(pixel[3] == 255, "Inactive fill must be fully opaque")
 }
 
+// MARK: - Active Renderer Tint Tests
+
+@Test("Dark tinted glass keeps a luminous, saturated body")
+func testDarkTintedGlassLuminosity() throws {
+    func centerPixel(tint: CGColor?) throws -> [UInt8] {
+        let size = 64
+        let bytesPerRow = size * 4
+        let context = try #require(CGContext(
+            data: nil,
+            width: size,
+            height: size,
+            bitsPerComponent: 8,
+            bytesPerRow: bytesPerRow,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.clear(CGRect(x: 0, y: 0, width: size, height: size))
+        LiquidGlassRenderer(
+            shape: .roundedRect(cornerRadius: 8),
+            tint: tint,
+            opacity: 0.6,
+            style: .v26,
+            isDark: true
+        ).draw(in: context, size: CGSize(width: size, height: size))
+
+        let data = try #require(context.data).assumingMemoryBound(to: UInt8.self)
+        let index = (size / 2) * bytesPerRow + (size / 2) * 4
+        return Array(UnsafeBufferPointer(start: data + index, count: 4))
+    }
+
+    let blue = CGColor(srgbRed: 0, green: 0.478, blue: 1, alpha: 1)
+    let tinted = try centerPixel(tint: blue)
+    let neutral = try centerPixel(tint: nil)
+
+    // The native tint is a vivid body, not a wash darkened into navy: the
+    // blue channel stays bright, the hue is preserved, and the tinted body is
+    // brighter than the neutral glass rather than collapsing into it.
+    #expect(tinted[2] > 180, "Dark tinted glass should keep a luminous blue body")
+    #expect(tinted[2] > tinted[1] && tinted[1] > tinted[0], "Tint hue should be preserved")
+    #expect(tinted[2] > neutral[2] + 40, "Tint should brighten the body with its hue")
+}
+
 // MARK: - Performance Tests
 
 @Test("Path generation is efficient")
