@@ -23,7 +23,7 @@ import Charts
 /// the center.
 enum StrokeFalloff {
     /// Peak opacity at the center of the stroke (`t = 0.5`).
-    static let peak: Double = 0.8
+    static let peak: Double = 0.6
 
     /// Fullness exponent of the falloff. `2` reproduces the original parabola;
     /// higher values keep the highlight bright farther toward the corners
