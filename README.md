@@ -19,8 +19,8 @@ Apple introduced the native `glassEffect(in:)` API on **Platform 26+** (iOS 26 /
 
 ## Requirements
 
-- iOS 15.0+ / macOS 12.0+ / tvOS 15.0+ / watchOS 8.0+
-- Swift 5.7+ (Xcode 14.0+)
+- iOS 15.0+ / macOS 12.0+ / tvOS 15.0+ / watchOS 8.0+ (the OS versions the package runs on)
+- SDK 26 or later (Xcode 26+) to build — requires Swift 6.3+ (`swift-tools-version: 6.3`)
 
 ## Installation
 
@@ -42,7 +42,7 @@ Or add it to your `Package.swift` file:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/metneo/LiquidGlass.git", from: "2.2.8")
+    .package(url: "https://github.com/metneo/LiquidGlass.git", from: "2.2.9")
 ]
 ```
 

@@ -5,7 +5,11 @@ All notable changes to LiquidGlass will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.2.9] - 2026-12-02
+
+### Changed
+
+- **The package requirement is now SDK 26 or later (Xcode 26+, Swift 6.3+).** Building LiquidGlass requires the Platform 26 SDK toolchain; `swift-tools-version: 6.3`. The runtime deployment targets are unchanged, so the fallback still supports iOS 15 / macOS 12 / tvOS 15 / watchOS 8.
 
 ## [2.2.8] - 2026-11-30
 
