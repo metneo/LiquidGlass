@@ -39,7 +39,8 @@ struct LiquidGlassV27: View {
     private let falloffLow: Double
 
     /// Opacity at the center of this instance's edge-highlight falloff.
-    /// Defaults to ``StrokeFalloff/high``.
+    /// Defaults to ``StrokeFalloff/high``. Dark appearance scales this down
+    /// by ``LiquidGlassMetrics/darkV27PeakScale``.
     private let falloffHigh: Double
 
     /// Respect system color scheme for subtle color adjustments.
@@ -149,6 +150,22 @@ struct LiquidGlassV27: View {
         highlightColor.opacity(0.75)
     }
 
+    /// Scale applied to every v27 highlight peak.
+    ///
+    /// The additive blend makes the same stroke color read hotter over the
+    /// dark glass, so dark appearance scales the peak down
+    /// (``LiquidGlassMetrics/darkV27PeakScale``). Light appearance leaves it
+    /// at full strength.
+    private var peakScale: Double {
+        colorScheme == .dark ? LiquidGlassMetrics.darkV27PeakScale : 1
+    }
+
+    /// Peak opacity for the lens gradient: the configured `falloffHigh`, scaled
+    /// down in dark appearance by ``peakScale``.
+    private var effectiveFalloffHigh: Double {
+        falloffHigh * peakScale
+    }
+
     /// Edge highlight for the straight top and bottom segments: bright at the
     /// middle of the shape, falling to `falloffLow` where each edge meets the
     /// rounded corner.
@@ -161,7 +178,7 @@ struct LiquidGlassV27: View {
         let radius = min(cornerRadius, min(size.width, size.height) / 2)
         let stops = StrokeFalloff.sampledAlphas(
             low: falloffLow,
-            high: falloffHigh,
+            high: effectiveFalloffHigh,
             power: falloffPower,
             cornerFraction: size.width > 0 ? Double(radius / size.width) : 0
         ).map { sample in
@@ -172,13 +189,15 @@ struct LiquidGlassV27: View {
     }
 
     /// Full-outline highlight for circles (no straight edges): bright at the top
-    /// and bottom, transparent at the sides.
+    /// and bottom, transparent at the sides. The bright ends are scaled by
+    /// ``peakScale`` so dark appearance does not read as a hot rim.
     private var circleStrokeGradient: LinearGradient {
-        LinearGradient(
+        let peak = strokeColor.opacity(peakScale)
+        return LinearGradient(
             stops: [
-                .init(color: strokeColor, location: 0),
+                .init(color: peak, location: 0),
                 .init(color: strokeColor.opacity(0), location: 0.5),
-                .init(color: strokeColor, location: 1)
+                .init(color: peak, location: 1)
             ],
             startPoint: .top,
             endPoint: .bottom
