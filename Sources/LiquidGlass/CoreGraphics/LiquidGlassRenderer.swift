@@ -85,11 +85,12 @@ public struct LiquidGlassRenderer {
     /// Inset the platform hosts apply to the shape inside their bounds.
     ///
     /// The outline is stroked *centered* on the shape edge, so half of the 1 pt
-    /// line falls outside the shape. Insetting the shape by half the line width
-    /// puts the stroke's outer edge exactly on the view's bounds: a host that
-    /// clips to its bounds cannot cut the border, and no transparent ring is
-    /// left between the stroke and the edge.
-    static let outlineInset: CGFloat = 0.5
+    /// line falls outside the shape. The platform hosts inset the shape by this
+    /// amount so the stroke stays strictly inside the view — a little past half
+    /// the line width, leaving room for the v27 lens blur taps and for
+    /// antialiasing at the boundary. A host that clips to its bounds therefore
+    /// cannot cut the border (notably at the top and bottom of a circle).
+    static let outlineInset: CGFloat = 1
 
     // MARK: - Public API
 

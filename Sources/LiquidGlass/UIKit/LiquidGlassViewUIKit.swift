@@ -241,8 +241,9 @@ public final class LiquidGlassView: UIView {
     /// layer can render the backdrop black on recent iOS versions; corner
     /// radius clipping is supported for all three glass shapes.
     private func updateFrosting() {
-        let inset = LiquidGlassRenderer.outlineInset
-        let containerBounds = frostContainer.bounds.insetBy(dx: inset, dy: inset)
+        // The material fills the view bounds; only the decoration's shape is
+        // inset, so there is no transparent ring outside the stroke.
+        let containerBounds = frostContainer.bounds
         guard containerBounds.width > 0, containerBounds.height > 0 else {
             withDisabledLayerActions {
                 effectView.frame = .zero

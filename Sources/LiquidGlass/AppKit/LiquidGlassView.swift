@@ -438,8 +438,9 @@ public final class LiquidGlassView: NSView {
     /// Rebuilds the cached shape path when the geometry changed, then applies
     /// it to the backdrop mask.
     private func updateGlassLayers() {
-        let inset = LiquidGlassRenderer.outlineInset
-        let path = glassPath(in: bounds.insetBy(dx: inset, dy: inset))
+        // The material fills the view bounds; only the decoration's shape is
+        // inset, so there is no transparent ring outside the stroke.
+        let path = glassPath(in: CGRect(origin: .zero, size: bounds.size))
         withDisabledLayerActions {
             updateMask(path: path)
         }
