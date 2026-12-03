@@ -163,17 +163,26 @@ func testStrokeFalloffPinnedEnds() async throws {
     }
 }
 
-@Test("StrokeFalloff peaks at the center")
+@Test("StrokeFalloff reaches its high value at the center")
 func testStrokeFalloffPeak() async throws {
-    #expect(abs(StrokeFalloff.alpha(at: 0.5) - StrokeFalloff.peak) < 1e-12)
+    #expect(abs(StrokeFalloff.alpha(at: 0.5) - StrokeFalloff.high) < 1e-12)
+}
+
+@Test("StrokeFalloff honours custom low and high values")
+func testStrokeFalloffLowHigh() async throws {
+    let low = 0.2
+    let high = 0.8
+    #expect(abs(StrokeFalloff.alpha(at: 0, low: low, high: high) - low) < 1e-12)
+    #expect(abs(StrokeFalloff.alpha(at: 1, low: low, high: high) - low) < 1e-12)
+    #expect(abs(StrokeFalloff.alpha(at: 0.5, low: low, high: high) - high) < 1e-12)
 }
 
 @Test("StrokeFalloff power 2 matches the original parabola")
 func testStrokeFalloffParabola() async throws {
-    // The pinned quadratic b * (1 - (2t - 1)²) is the p = 2 member.
+    // The quadratic b * (1 - (2t - 1)²) is the p = 2 member with low = 0.
     for step in 0...20 {
         let t = Double(step) / 20
-        let parabola = StrokeFalloff.peak * (1 - pow(2 * t - 1, 2))
+        let parabola = StrokeFalloff.high * (1 - pow(2 * t - 1, 2))
         #expect(abs(StrokeFalloff.alpha(at: t, power: 2) - parabola) < 1e-12)
     }
 }
@@ -201,7 +210,7 @@ func testStrokeFalloffStraightSpan() async throws {
     // The peak stays at the middle of the straight edge.
     let center = samples.min { abs($0.location - 0.5) < abs($1.location - 0.5) }
     #expect(abs((center?.location ?? -1) - 0.5) < (1 / Double(StrokeFalloff.steps)))
-    #expect(abs((center?.alpha ?? -1) - StrokeFalloff.peak) < 1e-12)
+    #expect(abs((center?.alpha ?? -1) - StrokeFalloff.high) < 1e-12)
 
     // Locations stay in ascending order so the gradient is well-formed.
     let locations = samples.map { $0.location }

@@ -12,7 +12,9 @@ import SwiftUI
 /// decorative border stroke differs:
 /// the highlight runs along the straight top and bottom edges, stopping at the
 /// corner tangents, and fades from the middle of each edge toward the corners.
-/// A gray full-outline border frames the shape.
+/// A rounded rect additionally draws a solid dark rim along the left and right
+/// sides of its outer border stroke.
+/// A full-outline border frames the shape.
 struct LiquidGlassV27: View {
     // MARK: - Stored properties
 
@@ -34,6 +36,14 @@ struct LiquidGlassV27: View {
     /// values make the highlight fatter. Defaults to ``StrokeFalloff/power``.
     private let falloffPower: Double
 
+    /// Opacity at the ends of this instance's edge-highlight falloff (the
+    /// corner tangents). Defaults to ``StrokeFalloff/low``.
+    private let falloffLow: Double
+
+    /// Opacity at the center of this instance's edge-highlight falloff.
+    /// Defaults to ``StrokeFalloff/high``.
+    private let falloffHigh: Double
+
     /// Respect system color scheme for subtle color adjustments.
     @Environment(\.colorScheme) private var colorScheme
     
@@ -41,7 +51,13 @@ struct LiquidGlassV27: View {
 
     // MARK: - Constants
 
-    private static let strokeLineWidth: CGFloat = 1.2
+    private static let strokeLineWidth: CGFloat = 1.0
+    
+    private static let borderStrokeLineWidth: CGFloat = 0.1
+
+    /// Line width of the darker vertical shading on the outer border. Much
+    /// thinner than the 1 pt gray border so it reads as a fine dark rim.
+    private static let verticalStrokeLineWidth: CGFloat = 0.1
 
     // MARK: - Initializer
 
@@ -50,13 +66,17 @@ struct LiquidGlassV27: View {
         tintColor: Color? = nil,
         opacity: CGFloat = LiquidGlass.defaultOpacity,
         lightAngle: LightAngle = LiquidGlass.defaultLightAngle,
-        falloffPower: Double = StrokeFalloff.power
+        falloffPower: Double = StrokeFalloff.power,
+        falloffLow: Double = StrokeFalloff.low,
+        falloffHigh: Double = StrokeFalloff.high
     ) {
         self.shape = shape
         self.tintColor = tintColor
         self.opacity = opacity
         self.lightAngle = lightAngle
         self.falloffPower = falloffPower
+        self.falloffLow = falloffLow
+        self.falloffHigh = falloffHigh
     }
 
     // MARK: - Computed colors (shared with v26)
@@ -84,10 +104,10 @@ struct LiquidGlassV27: View {
     ///
     /// Dark appearance uses white: the previous mid-gray at low alpha read as
     /// almost no edge over the dark body. The lens is additionally scaled by
-    /// ``StrokeFalloff``'s peak, so this base stays modest to keep the band
-    /// subtle. Tinted dark glass also uses white so the lens reads as a light
-    /// edge rather than another coat of the body color; light appearance keeps
-    /// the tint hue.
+    /// ``StrokeFalloff``'s high value, so this base stays modest to keep the
+    /// band subtle. Tinted dark glass also uses white so the lens reads as a
+    /// light edge rather than another coat of the body color; light appearance
+    /// keeps the tint hue.
     private var strokeColor: Color {
         if colorScheme == .dark {
             return Color.white.opacity(0.5)
@@ -97,7 +117,17 @@ struct LiquidGlassV27: View {
 
     /// Subtle gray full-outline border color.
     private var grayBorder: Color {
-        Color.gray.opacity(colorScheme == .dark ? 0.1 : 0.2)
+        Color.black.opacity(colorScheme == .dark ? 0.3 : 0.7)
+    }
+
+    /// Dark rim color for the outer border's left and right sides.
+    ///
+    /// The v27 look keeps the light on the top/bottom lens and shades the
+    /// sides, so the outer stroke reads darker along the vertical edges.
+    /// Near-black; ``StrokeFalloff`` at ``StrokeFalloff/verticalPower`` scales
+    /// it so it stays strong along the edge and tapers near the corners.
+    private var verticalStrokeColor: Color {
+        Color.black
     }
 
     // MARK: - Gradients and styles
@@ -134,8 +164,8 @@ struct LiquidGlassV27: View {
     }
 
     /// Edge highlight for the straight top and bottom segments: bright at the
-    /// middle of the shape, fading to zero where each edge meets the rounded
-    /// corner.
+    /// middle of the shape, falling to `falloffLow` where each edge meets the
+    /// rounded corner.
     ///
     /// The curve itself lives in ``StrokeFalloff``, so the SwiftUI, AppKit, and
     /// UIKit renderers all fade identically. It is fitted to the straight span
@@ -144,6 +174,8 @@ struct LiquidGlassV27: View {
     private func lensGradient(cornerRadius: CGFloat, size: CGSize) -> LinearGradient {
         let radius = min(cornerRadius, min(size.width, size.height) / 2)
         let stops = StrokeFalloff.sampledAlphas(
+            low: falloffLow,
+            high: falloffHigh,
             power: falloffPower,
             cornerFraction: size.width > 0 ? Double(radius / size.width) : 0
         ).map { sample in
@@ -151,6 +183,29 @@ struct LiquidGlassV27: View {
         }
 
         return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
+    }
+
+    /// Dark rim for the outer border's left and right sides of a rounded rect.
+    ///
+    /// The ``StrokeFalloff`` curve at a high ``StrokeFalloff/verticalPower``:
+    /// near-full opacity along the straight edge, tapering only close to the
+    /// corner tangents. Fitted to the straight vertical span so it ends exactly
+    /// where the edge meets the corner.
+    private func verticalBorderGradient(cornerRadius: CGFloat, size: CGSize) -> LinearGradient {
+        let radius = min(cornerRadius, min(size.width, size.height) / 2)
+        let stops = StrokeFalloff.sampledAlphas(
+            low: 0.7,
+            high: 1,
+            power: StrokeFalloff.verticalPower,
+            cornerFraction: size.height > 0 ? Double(radius / size.height) : 0
+        ).map { sample in
+            Gradient.Stop(
+                color: verticalStrokeColor.opacity(sample.alpha),
+                location: sample.location
+            )
+        }
+
+        return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
     }
 
     /// Full-outline highlight for circles (no straight edges): bright at the top
@@ -221,7 +276,7 @@ struct LiquidGlassV27: View {
                         GeometryReader { proxy in
                             HorizontalEdges(cornerRadius: cornerRadius)
                                 .inset(by: Self.strokeLineWidth / 2)
-                                .stroke(
+                                .strokeBorder(
                                     lensGradient(cornerRadius: cornerRadius, size: proxy.size),
                                     lineWidth: Self.strokeLineWidth
                                 )
@@ -234,7 +289,7 @@ struct LiquidGlassV27: View {
                         GeometryReader { proxy in
                             HorizontalEdges(cornerRadius: proxy.size.height / 2)
                                 .inset(by: Self.strokeLineWidth / 2)
-                                .stroke(
+                                .strokeBorder(
                                     lensGradient(
                                         cornerRadius: proxy.size.height / 2,
                                         size: proxy.size
@@ -245,11 +300,29 @@ struct LiquidGlassV27: View {
                     }
                 }
                 .blendMode(.plusLighter)
+                .blur(radius: 0.3)
+            }
+            // Dark rim on the vertical edges of a rounded rect, drawn on the
+            // outer stroke. The high-power falloff keeps it near-solid along
+            // the edge and tapers only near the corners.
+            .overlay {
+                if case .roundedRect(let cornerRadius) = shape {
+                    GeometryReader { proxy in
+                        VerticalEdges(cornerRadius: cornerRadius)
+                            .stroke(
+                                verticalBorderGradient(
+                                    cornerRadius: cornerRadius,
+                                    size: proxy.size
+                                ),
+                                lineWidth: Self.verticalStrokeLineWidth
+                            )
+                    }
+                }
             }
             .overlay {
                 shape
                     .shape
-                    .stroke(grayBorder, lineWidth: 1)
+                    .stroke(grayBorder, lineWidth: Self.borderStrokeLineWidth)
             }
             .shadow(color: shadowColor, radius: 15, x: 0, y: 6)
     }
@@ -304,6 +377,34 @@ private struct HorizontalEdges: InsettableShape, Animatable {
     }
 }
 
+// MARK: - VerticalEdges
+
+/// A shape that traces the straight left and right edges of a rounded-rect
+/// outline, stopping at the corner tangents so the dark rim does not extend
+/// into the rounded corners.
+private struct VerticalEdges: Shape {
+    /// Corner radius of the source shape; the straight segments start/end this
+    /// far in from the top and bottom, where the corner arcs begin.
+    var cornerRadius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let r = min(cornerRadius, min(rect.width, rect.height) / 2)
+        let top = rect.minY + r
+        let bottom = rect.maxY - r
+
+        var path = Path()
+
+        // Left and right straight edges only, top → bottom. The corner arcs are
+        // deliberately omitted so the rim ends at the corner tangents.
+        path.move(to: CGPoint(x: rect.minX, y: top))
+        path.addLine(to: CGPoint(x: rect.minX, y: bottom))
+        path.move(to: CGPoint(x: rect.maxX, y: top))
+        path.addLine(to: CGPoint(x: rect.maxX, y: bottom))
+
+        return path
+    }
+}
+
 // MARK: - Preview
 
 #Preview("LiquidGlass V27") {
@@ -325,63 +426,3 @@ private struct HorizontalEdges: InsettableShape, Animatable {
 }
 
 
-/// The curve above the glass samples that use it, so the two can be compared.
-@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
-private struct StrokeFalloffPreview: View {
-    /// Fullness exponent being previewed; starts at the renderer's default.
-    @State private var power = StrokeFalloff.power
-
-    private let glassWidth: CGFloat = 340
-    private let cornerRadius: CGFloat = 18
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            LiquidGlassV27(shape: .roundedRect(cornerRadius: cornerRadius), falloffPower: power)
-                .frame(width: glassWidth, height: 88)
-
-            LiquidGlassV27(shape: .capsule, falloffPower: power)
-                .frame(width: glassWidth, height: 52)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Edge highlight falloff")
-                    .font(.headline)
-                Text("opacity(t) = b·(1 − |2t − 1|^p)   ·   b = \(StrokeFalloff.peak, specifier: "%.2f")")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.top, 4)
-
-            HStack(spacing: 10) {
-                Text("p")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-                Slider(value: $power, in: 1.0...8.0)
-                Text("\(power, specifier: "%.1f")")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .frame(minWidth: 36, alignment: .trailing)
-            }
-
-            StrokeFalloffChart(
-                power: power,
-                cornerFraction: Double(cornerRadius / glassWidth)
-            )
-
-            Text("Curve is pinned to 0 where the straight edge meets each corner; dots mark the gradient's stops.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        .padding(24)
-        .frame(width: 388)
-        .background(GlassPreviewBackground())
-    }
-}
-
-#Preview("LiquidGlass V27 · Edge Highlight Falloff") {
-    // Swift Charts needs macOS 13 / iOS 16; the package deploys below that.
-    if #available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *) {
-        StrokeFalloffPreview()
-    } else {
-        Text("Requires macOS 13 / iOS 16")
-    }
-}

@@ -9,26 +9,34 @@ import Charts
 
 /// The edge-highlight opacity falloff shared by every renderer.
 ///
-/// The Platform 27 lens highlight fades from a peak at the center of each
-/// straight edge down to zero at the corner tangents, so it stops before the
-/// rounded corners. The SwiftUI renderer samples this curve into a
+/// The Platform 27 lens highlight fades from a high point at the center of each
+/// straight edge down to a low point at the corner tangents, so it stops before
+/// the rounded corners. The SwiftUI renderer samples this curve into a
 /// `LinearGradient`; the Core Graphics renderer — used by the AppKit and UIKit
 /// host views — samples it into a Quartz linear gradient. Tuning the curve here
 /// keeps all three platforms in step.
 ///
-///     opacity(t) = peak * (1 - |2t - 1|^power)
+///     opacity(t) = low + (high - low) * (1 - |2t - 1|^power)
 ///
-/// The curve is pinned to zero at both ends — `alpha(at: 0)` and
-/// `alpha(at: 1)` are exactly 0 for every `power` — while reaching `peak` at
-/// the center.
+/// The curve reaches `low` at both ends — `alpha(at: 0)` and `alpha(at: 1)` —
+/// and `high` at the center (`t = 0.5`). With the defaults (`low = 0`,
+/// `high = 0.75`) it is pinned to zero at the edges and peaks at `0.75`.
 enum StrokeFalloff {
-    /// Peak opacity at the center of the stroke (`t = 0.5`).
-    static let peak: Double = 0.75
+    /// Opacity at the ends of the stroke (`t = 0` and `t = 1`).
+    static let low: Double = 0
+
+    /// Opacity at the center of the stroke (`t = 0.5`).
+    static let high: Double = 0.75
 
     /// Fullness exponent of the falloff. `2` reproduces the original parabola;
     /// higher values keep the highlight bright farther toward the corners
-    /// before it drops sharply to zero at the edges.
+    /// before it drops to `low` at the edges.
     static let power: Double = 2.0
+
+    /// Fullness exponent for the v27 vertical rim. High enough that the rim
+    /// stays near-full opacity along the straight edge and only tapers off
+    /// close to the corner tangents.
+    static let verticalPower: Double = 9.0
 
     /// Number of equal intervals the curve is sampled at across the stroke
     /// (11 stops for the default of 10).
@@ -39,18 +47,20 @@ enum StrokeFalloff {
     /// - Parameters:
     ///   - t: Position along the stroke: 0 at the leading edge, 1 at the
     ///     trailing edge.
-    ///   - peak: Peak opacity at the center (`t = 0.5`).
+    ///   - low: Opacity at the ends (`t = 0` and `t = 1`).
+    ///   - high: Opacity at the center (`t = 0.5`).
     ///   - power: Fullness exponent; higher values make the curve fatter.
     /// - Returns: The opacity, clamped to `0...1`.
     static func alpha(
         at t: Double,
-        peak: Double = StrokeFalloff.peak,
+        low: Double = StrokeFalloff.low,
+        high: Double = StrokeFalloff.high,
         power: Double = StrokeFalloff.power
     ) -> Double {
-        // 1 at the corners, 0 at the center.
+        // 0 at the ends, 1 at the center.
         let distanceFromCenter = abs(2 * t - 1)
         let shape = 1 - pow(distanceFromCenter, power)
-        return min(max(peak * shape, 0), 1)
+        return min(max(low + (high - low) * shape, 0), 1)
     }
 
     /// The curve sampled at ``steps`` equal intervals across the stroke.
@@ -61,31 +71,36 @@ enum StrokeFalloff {
     /// With a non-zero `cornerFraction`, the samples are fitted to the straight
     /// span between the two corner tangents (`cornerFraction … 1 -
     /// cornerFraction`). Renderers only stroke that span, so the highlight
-    /// reaches zero exactly where the straight edge meets the corner instead of
+    /// reaches `low` exactly where the straight edge meets the corner instead of
     /// running into the corner arc.
     ///
     /// - Parameters:
-    ///   - peak: Peak opacity at the center (`t = 0.5`).
+    ///   - low: Opacity at the ends (`t = 0` and `t = 1`).
+    ///   - high: Opacity at the center (`t = 0.5`).
     ///   - power: Fullness exponent; higher values make the curve fatter.
     ///   - cornerFraction: Width of one corner, as a fraction of the stroke's
     ///     width (`radius / width`). `0` samples the bare curve across the
     ///     full width.
     /// - Returns: `(location, alpha)` pairs in ascending location order.
     static func sampledAlphas(
-        peak: Double = StrokeFalloff.peak,
+        low: Double = StrokeFalloff.low,
+        high: Double = StrokeFalloff.high,
         power: Double = StrokeFalloff.power,
         cornerFraction: Double = 0
     ) -> [(location: Double, alpha: Double)] {
         let samples: [(location: Double, alpha: Double)] = (0...steps).map { step in
             let location = Double(step) / Double(steps)
-            return (location: location, alpha: alpha(at: location, peak: peak, power: power))
+            return (
+                location: location,
+                alpha: alpha(at: location, low: low, high: high, power: power)
+            )
         }
 
         let inset = min(max(cornerFraction, 0), 0.5)
         guard inset > 0 else { return samples }
 
-        // Compress the full-width curve onto the straight span so it fades to
-        // zero at each corner tangent; the arcs themselves are not stroked.
+        // Compress the full-width curve onto the straight span so it reaches
+        // `low` at each corner tangent; the arcs themselves are not stroked.
         return samples.map { sample in
             (location: inset + sample.location * (1 - 2 * inset), alpha: sample.alpha)
         }
@@ -103,21 +118,25 @@ private struct StrokeFalloffSample: Identifiable {
 /// stops the gradient actually uses (SwiftUI fades linearly between them).
 private enum StrokeFalloffPlotData {
     /// The continuous curve, sampled finely for the plot.
-    static func curve(power: Double) -> [StrokeFalloffSample] {
+    static func curve(low: Double, high: Double, power: Double) -> [StrokeFalloffSample] {
         let steps = 200
         return (0...steps).map { index in
             let t = Double(index) / Double(steps)
             return StrokeFalloffSample(
                 id: index,
                 t: t,
-                alpha: StrokeFalloff.alpha(at: t, power: power)
+                alpha: StrokeFalloff.alpha(at: t, low: low, high: high, power: power)
             )
         }
     }
 
     /// The stops the gradient actually uses.
-    static func stops(power: Double, cornerFraction: Double) -> [StrokeFalloffSample] {
-        StrokeFalloff.sampledAlphas(power: power, cornerFraction: cornerFraction)
+    static func stops(
+        low: Double, high: Double, power: Double, cornerFraction: Double
+    ) -> [StrokeFalloffSample] {
+        StrokeFalloff.sampledAlphas(
+            low: low, high: high, power: power, cornerFraction: cornerFraction
+        )
             .enumerated()
             .map { index, sample in
                 StrokeFalloffSample(id: index, t: sample.location, alpha: sample.alpha)
@@ -136,12 +155,20 @@ struct StrokeFalloffChart: View {
     /// curve to the straight span between the corner tangents.
     let cornerFraction: Double
 
+    /// Opacity at the ends of the stroke.
+    var low: Double = StrokeFalloff.low
+
+    /// Opacity at the center of the stroke.
+    var high: Double = StrokeFalloff.high
+
     private var curve: [StrokeFalloffSample] {
-        StrokeFalloffPlotData.curve(power: power)
+        StrokeFalloffPlotData.curve(low: low, high: high, power: power)
     }
 
     private var stops: [StrokeFalloffSample] {
-        StrokeFalloffPlotData.stops(power: power, cornerFraction: cornerFraction)
+        StrokeFalloffPlotData.stops(
+            low: low, high: high, power: power, cornerFraction: cornerFraction
+        )
     }
 
     private var areaStyle: LinearGradient {
@@ -208,18 +235,121 @@ struct StrokeFalloffChart: View {
         .symbolSize(50)
     }
 
-    /// The peak of the curve at the center of the stroke.
+    /// The high point of the curve at the center of the stroke.
     private func peakMark() -> some ChartContent {
         PointMark(
             x: PlottableValue.value("t", 0.5),
-            y: PlottableValue.value("Opacity", StrokeFalloff.peak)
+            y: PlottableValue.value("Opacity", high)
         )
         .foregroundStyle(Color.orange)
         .symbolSize(80)
         .annotation(position: .top) {
-            Text("peak b = \(StrokeFalloff.peak)")
+            Text("high = \(high, specifier: "%.2f")")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+
+
+/// The curve above the glass samples that use it, so the two can be compared.
+@available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+private struct StrokeFalloffPreview: View {
+    /// Low point of the curve, at the corner tangents; starts at the default.
+    @State private var low = StrokeFalloff.low
+
+    /// High point of the curve, at the center of the edge; starts at the default.
+    @State private var high = StrokeFalloff.high
+
+    /// Fullness exponent being previewed; starts at the renderer's default.
+    @State private var power = StrokeFalloff.power
+
+    private let glassWidth: CGFloat = 340
+    private let cornerRadius: CGFloat = 18
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            LiquidGlassV27(
+                shape: .roundedRect(cornerRadius: cornerRadius),
+                falloffPower: power,
+                falloffLow: low,
+                falloffHigh: high
+            )
+            .frame(width: glassWidth, height: 88)
+
+            LiquidGlassV27(
+                shape: .capsule,
+                falloffPower: power,
+                falloffLow: low,
+                falloffHigh: high
+            )
+            .frame(width: glassWidth, height: 52)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Edge highlight falloff")
+                    .font(.headline)
+                Text("opacity(t) = lo + (hi − lo)·(1 − |2t − 1|^p)")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.top, 4)
+
+            HStack(spacing: 10) {
+                Text("lo")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                Slider(value: $low, in: 0.0...1.0)
+                Text("\(low, specifier: "%.2f")")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 36, alignment: .trailing)
+            }
+
+            HStack(spacing: 10) {
+                Text("hi")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                Slider(value: $high, in: 0.0...1.0)
+                Text("\(high, specifier: "%.2f")")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 36, alignment: .trailing)
+            }
+
+            HStack(spacing: 10) {
+                Text("p")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                Slider(value: $power, in: 1.0...8.0)
+                Text("\(power, specifier: "%.1f")")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 36, alignment: .trailing)
+            }
+
+            StrokeFalloffChart(
+                power: power,
+                cornerFraction: Double(cornerRadius / glassWidth),
+                low: low,
+                high: high
+            )
+
+            Text("The curve reaches lo where each straight edge meets its corner; dots mark the gradient's stops.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .padding(24)
+        .frame(width: 388)
+        .background(GlassPreviewBackground())
+    }
+}
+
+#Preview("LiquidGlass V27 · Edge Highlight Falloff") {
+    // Swift Charts needs macOS 13 / iOS 16; the package deploys below that.
+    if #available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *) {
+        StrokeFalloffPreview()
+    } else {
+        Text("Requires macOS 13 / iOS 16")
     }
 }
