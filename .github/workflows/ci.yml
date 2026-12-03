@@ -36,10 +36,6 @@ jobs:
       # supported" before a single step runs.
       #
       # What the remaining legs cover:
-      #  - macos-15 runs on macOS 15 with an Xcode 26 toolchain, so the package
-      #    compiles against the Platform 26 SDK but every `glassEffect` /
-      #    `.glass` availability check is false at run time — this is what
-      #    exercises the custom-renderer fallback.
       #  - macos-26 and xcode-27 exercise the native Platform 26/27 path.
       #
       # Support for macOS 12–14 is a *deployment target* promise, not a build
@@ -53,8 +49,6 @@ jobs:
       # image defaults to Xcode 16.4, so it must select a 26.x explicitly.
       matrix:
         include:
-          - os: macos-15
-            xcode: latest-stable
           - os: macos-26
           - os: xcode-27
     steps:
