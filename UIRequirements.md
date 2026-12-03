@@ -282,7 +282,7 @@ The v27 outline is a **dedicated look**: a horizontal "lens" highlight on the st
 | Circle outline | Full circle, line width `1.2` pt: top→bottom `strokeBase`, transparent `@ 0.5`, `strokeBase` |
 | Dark border | Full outline, **centered** `.stroke(...)`, line width `0.1` pt, `Color.black`; alpha light `0.4`, dark `0.15`. Drawn outside the `plusLighter` group |
 | Platform-view note | AppKit/UIKit draw the lens as the same centered `1 pt` stroke, with the shape inset inside the host bounds so both halves are visible exactly as in SwiftUI and a clipping host cannot cut them. The gray border is likewise a centered stroke drawn in that inset. Border and lens colors match SwiftUI exactly (border `0.4`/`0.15`; the lens curve is fitted to the straight span in both). |
-| Base color `strokeBase` | Light appearance: same as v26 (`tint × 0.3` when tinted, else white). **Dark appearance: white at alpha `0.28`** (a step brighter than v26's full outline, since the lens is a narrow blurred band and is scaled by the `StrokeFalloff` peak) |
+| Base color `strokeBase` | Light appearance: same as v26 (`tint × 0.3` when tinted, else white). **Dark appearance: white at alpha `0.18`**, matching v26 — the lens's additive blend and `StrokeFalloff` peak lift it on their own, and a higher base read as too bright |
 
 | ID | Requirement | Acceptance |
 |---|---|---|

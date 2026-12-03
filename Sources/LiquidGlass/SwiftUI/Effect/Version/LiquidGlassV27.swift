@@ -98,15 +98,15 @@ struct LiquidGlassV27: View {
 
     /// Stroke base color for the decorative edge highlights.
     ///
-    /// Dark appearance uses a brighter white than v26's full outline: the lens
-    /// is a narrow, blurred band along the straight edges — not a rim around
-    /// the whole shape — and is scaled by ``StrokeFalloff``'s high value, so it
-    /// needs a stronger base to read at the same weight. Tinted dark glass
-    /// also uses white so the lens reads as a light edge rather than another
-    /// coat of the body color; light appearance keeps the tint hue.
+    /// Dark appearance matches v26's base: the lens is additionally lifted by
+    /// its additive blend and ``StrokeFalloff``'s high value, which is enough
+    /// on its own — a higher base read as too bright in dark appearance.
+    /// Tinted dark glass also uses white so the lens reads as a light edge
+    /// rather than another coat of the body color; light appearance keeps the
+    /// tint hue.
     private var strokeColor: Color {
         if colorScheme == .dark {
-            return Color.white.opacity(0.28)
+            return Color.white.opacity(0.18)
         }
         return tintColor?.opacity(0.3) ?? Color.white
     }

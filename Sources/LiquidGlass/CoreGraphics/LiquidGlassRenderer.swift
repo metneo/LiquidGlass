@@ -235,13 +235,14 @@ public struct LiquidGlassRenderer {
     /// Base outline color, matching each renderer's `strokeColor`.
     ///
     /// Dark appearance uses white at a low alpha: the black glass body gives
-    /// the additive rim plenty of contrast. The v27 lens is a narrow, blurred
-    /// band along the straight edges rather than a rim around the whole shape,
-    /// so it keeps a stronger base than v26's full outline. Tinted dark glass
-    /// also uses white; light appearance keeps the tint hue for tinted glass.
+    /// the additive rim plenty of contrast. Both styles share the same base —
+    /// the v27 lens is additionally lifted by its additive blend and the
+    /// ``StrokeFalloff`` peak, which is enough on its own; a higher base read
+    /// as too bright in dark appearance. Tinted dark glass also uses white;
+    /// light appearance keeps the tint hue for tinted glass.
     private func baseStrokeColor() -> CGColor {
         if isDark {
-            return CGColor(gray: 1, alpha: style == .v27 ? 0.28 : 0.18)
+            return CGColor(gray: 1, alpha: 0.18)
         }
         if let tint = tint {
             return Self.withAlpha(tint, tint.alpha * 0.3)
@@ -498,7 +499,17 @@ public struct LiquidGlassRenderer {
                 locations: buffer.baseAddress
             )
         }) else { return }
-        context.drawLinearGradient(gradient, start: start, end: end, options: [])
+        // Extend past both endpoints. The v27 circle's gradient runs from the
+        // circle's top to its bottom, but the centered 1 pt stroke (and its blur
+        // taps) extends half a line beyond those points. Without the extension
+        // Core Graphics leaves that outer half unpainted, which reads as the
+        // circle's top and bottom stroke being clipped.
+        context.drawLinearGradient(
+            gradient,
+            start: start,
+            end: end,
+            options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+        )
     }
 
     /// Draws a conic (angular) gradient by filling many thin wedges sampled

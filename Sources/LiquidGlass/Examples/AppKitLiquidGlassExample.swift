@@ -223,21 +223,23 @@ private struct ClippingPreviewRepresentable: NSViewRepresentable {
 
 /// The clipping test composed entirely in AppKit: each ``LiquidGlassView`` fills
 /// a container whose layer clips to its bounds, so any part of the outline that
-/// spilled past the view bounds would be cut off. The red frame marks the
-/// clipping bounds, a few points outside the glass — the stroke should stay
-/// whole right up to it.
+/// spilled past the view bounds would be cut off. No marker border — the glass
+/// edge itself is what you see against the clipping bounds.
 private final class ClippingPreviewView: NSView {
     private struct Sample {
-        let marker: NSView
         let container: NSView
         let label: NSTextField
     }
 
     private let titleLabel = NSTextField(labelWithString: "Edge-to-edge in a clipping host")
     private let subtitleLabel = NSTextField(
-        labelWithString: "The outline should stay whole right up to the red bounds"
+        labelWithString: "Each glass fills a clipping container edge-to-edge"
     )
     private var samples: [Sample] = []
+
+    /// Enough room for both style rows plus their labels, so the circle sample
+    /// is never pushed below the preview's bounds.
+    override var intrinsicContentSize: NSSize { NSSize(width: 580, height: 400) }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -260,55 +262,53 @@ private final class ClippingPreviewView: NSView {
         addSubview(titleLabel)
         addSubview(subtitleLabel)
 
-        let configs: [(LiquidGlassShape, LiquidGlassRenderer.Style, String)] = [
-            (.capsule, .v26, "v26 · capsule"),
-            (.roundedRect(cornerRadius: 16), .v27, "v27 · rounded rect"),
-            (.circle, .v26, "v26 · circle"),
-            (.capsule, .v27, "v27 · capsule"),
+        let shapes: [(LiquidGlassShape, String)] = [
+            (.roundedRect(cornerRadius: 16), "rounded rect"),
+            (.circle, "circle"),
+            (.capsule, "capsule"),
+        ]
+        let styles: [(LiquidGlassRenderer.Style, String)] = [
+            (.v26, "v26"),
+            (.v27, "v27"),
         ]
 
-        for (shape, style, name) in configs {
-            // The red marker sits a few points outside the clipping container,
-            // so it marks the bounds without covering the stroke under test.
-            let marker = NSView()
-            marker.wantsLayer = true
-            marker.layer?.borderColor = NSColor.systemRed.withAlphaComponent(0.75).cgColor
-            marker.layer?.borderWidth = 1
+        // One row per style, one column per shape — no marker border, so the
+        // glass edge itself is what you see against the clipping bounds.
+        for (style, styleName) in styles {
+            for (shape, shapeName) in shapes {
+                let container = NSView()
+                container.wantsLayer = true
+                container.layer?.masksToBounds = true
 
-            let container = NSView()
-            container.wantsLayer = true
-            container.layer?.masksToBounds = true
+                let glass = LiquidGlassView(shape: shape, style: style)
+                glass.translatesAutoresizingMaskIntoConstraints = false
+                container.addSubview(glass)
+                NSLayoutConstraint.activate([
+                    glass.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                    glass.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                    glass.topAnchor.constraint(equalTo: container.topAnchor),
+                    glass.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+                ])
 
-            let glass = LiquidGlassView(shape: shape, style: style)
-            glass.translatesAutoresizingMaskIntoConstraints = false
-            container.addSubview(glass)
-            NSLayoutConstraint.activate([
-                glass.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-                glass.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-                glass.topAnchor.constraint(equalTo: container.topAnchor),
-                glass.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            ])
+                let label = NSTextField(labelWithString: "\(styleName) · \(shapeName)")
+                label.font = .preferredFont(forTextStyle: .caption2)
+                label.textColor = .secondaryLabelColor
+                label.alignment = .center
 
-            let label = NSTextField(labelWithString: name)
-            label.font = .preferredFont(forTextStyle: .caption2)
-            label.textColor = .secondaryLabelColor
-            label.alignment = .center
-
-            addSubview(marker)
-            addSubview(container)
-            addSubview(label)
-            samples.append(Sample(marker: marker, container: container, label: label))
+                addSubview(container)
+                addSubview(label)
+                samples.append(Sample(container: container, label: label))
+            }
         }
     }
 
     override func layout() {
         super.layout()
 
-        let padding: CGFloat = 32
-        let spacing: CGFloat = 24
-        let cellSize = NSSize(width: 160, height: 90)
-        let labelHeight: CGFloat = 18
-        let markerInset: CGFloat = 3
+        let padding: CGFloat = 24
+        let spacing: CGFloat = 16
+        let labelHeight: CGFloat = 16
+        let labelGap: CGFloat = 4
 
         var y = bounds.maxY - padding
 
@@ -326,27 +326,41 @@ private final class ClippingPreviewView: NSView {
         )
         y -= subtitleHeight + spacing
 
-        let rowWidth = cellSize.width * 2 + spacing
+        // Fit the grid to the available bounds so the preview never cuts a
+        // sample off, however narrow or short the canvas is.
+        let count = samples.count
+        let availableWidth = max(1, bounds.width - padding * 2)
+        let availableHeight = max(1, y - padding)
+
+        let columns = max(1, min(3, Int((availableWidth + spacing) / (90 + spacing))))
+        let rows = Int(ceil(Double(count) / Double(columns)))
+        let cellWidth = min(150, (availableWidth - CGFloat(columns - 1) * spacing) / CGFloat(columns))
+        let cellHeight = max(
+            30,
+            min(
+                90,
+                (availableHeight - CGFloat(rows) * (labelHeight + labelGap)
+                    - CGFloat(rows - 1) * spacing) / CGFloat(rows)
+            )
+        )
+
+        let rowWidth = CGFloat(columns) * cellWidth + CGFloat(columns - 1) * spacing
         let startX = (bounds.width - rowWidth) / 2
 
-        for row in 0..<2 {
-            for column in 0..<2 {
-                let index = row * 2 + column
-                guard index < samples.count else { continue }
-                let sample = samples[index]
-                let x = startX + CGFloat(column) * (cellSize.width + spacing)
-                let cell = NSRect(
-                    x: x, y: y - cellSize.height,
-                    width: cellSize.width, height: cellSize.height
-                )
-                sample.marker.frame = cell
-                sample.container.frame = cell.insetBy(dx: markerInset, dy: markerInset)
-                sample.label.frame = NSRect(
-                    x: x, y: cell.minY - labelHeight - 4,
-                    width: cellSize.width, height: labelHeight
-                )
-            }
-            y -= cellSize.height + labelHeight + 4 + spacing
+        for (index, sample) in samples.enumerated() {
+            let row = index / columns
+            let column = index % columns
+            let rowTop = y - CGFloat(row) * (cellHeight + labelHeight + labelGap + spacing)
+            let x = startX + CGFloat(column) * (cellWidth + spacing)
+            let cell = NSRect(
+                x: x, y: rowTop - cellHeight,
+                width: cellWidth, height: cellHeight
+            )
+            sample.container.frame = cell
+            sample.label.frame = NSRect(
+                x: x, y: cell.minY - labelHeight - labelGap,
+                width: cellWidth, height: labelHeight
+            )
         }
     }
 
