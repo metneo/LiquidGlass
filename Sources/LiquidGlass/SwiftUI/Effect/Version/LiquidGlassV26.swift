@@ -56,13 +56,15 @@ struct LiquidGlassV26: View {
         tintColor ?? .clear
     }
 
-    /// Luminous sheen over the material.
+    /// Sheen over the material.
     ///
-    /// White in both appearances: the native glass reads lighter than its
-    /// backdrop in dark appearance too, so a black sheen (which darkens the
-    /// body) pulls the fallback away from the system look.
+    /// Light appearance lifts the frosted material with white. Dark appearance
+    /// instead lays a translucent black veil over it: a white sheen over the
+    /// dark material reads as a milky gray, while the native dark glass is a
+    /// dark, see-through pane. The black veil keeps the backdrop showing
+    /// through while pulling the body toward black.
     private var highlightColor: Color {
-        .white.opacity(colorScheme == .dark ? 0.55 * opacity : 1.0 * opacity)
+        colorScheme == .dark ? .black.opacity(0.45 * opacity) : .white.opacity(1.0 * opacity)
     }
 
     /// Shadow color tuned for light/dark modes
@@ -72,14 +74,14 @@ struct LiquidGlassV26: View {
 
     /// Stroke base color for the decorative edge highlight.
     ///
-    /// Dark appearance uses a brighter white: the previous mid-gray at low
-    /// alpha read as almost no edge over the dark body, while the native glass
-    /// keeps a clearly visible rim. Tinted dark glass also uses white so the
-    /// rim reads as a light edge rather than another coat of the body color;
-    /// light appearance keeps the tint hue.
+    /// Dark appearance uses a low white: the black glass body gives the
+    /// additive rim plenty of contrast, so a brighter white reads as a hot
+    /// outline around the shape. Tinted dark glass also uses white so the rim
+    /// reads as a light edge rather than another coat of the body color; light
+    /// appearance keeps the tint hue.
     private var strokeColor: Color {
         if colorScheme == .dark {
-            return Color.white.opacity(0.5)
+            return Color.white.opacity(0.18)
         }
         return tintColor?.opacity(0.3) ?? Color.white
     }

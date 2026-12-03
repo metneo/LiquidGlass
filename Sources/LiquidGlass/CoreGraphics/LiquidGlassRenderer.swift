@@ -194,15 +194,16 @@ public struct LiquidGlassRenderer {
         CGColor(gray: 1, alpha: (isDark ? 0.18 : 0.06) * opacity)
     }
 
-    /// The neutral sheen that brightens untinted glass
-    /// (`highlightColor.opacity(0.75)`).
+    /// The sheen over the material (`highlightColor.opacity(0.75)`).
     ///
-    /// White in both appearances — a dark sheen would darken the glass body,
-    /// while the native glass reads lighter than its backdrop.
+    /// Light appearance lifts the material with white. Dark appearance lays a
+    /// translucent black veil over it instead: white over the dark material
+    /// reads as a milky gray, while the native dark glass is a dark,
+    /// see-through pane.
     private func highlightFillColor() -> CGColor {
-        let gloss = (isDark ? 0.55 : 1.0) * opacity
+        let gloss = (isDark ? 0.45 : 1.0) * opacity
         let alpha = gloss * 0.75
-        return CGColor(gray: 1, alpha: alpha)
+        return CGColor(gray: isDark ? 0 : 1, alpha: alpha)
     }
 
     private func drawShapeFill(
@@ -222,13 +223,14 @@ public struct LiquidGlassRenderer {
 
     /// Base outline color, matching each renderer's `strokeColor`.
     ///
-    /// Dark appearance uses white so the rim stays clearly visible over the
-    /// dark body (the previous mid-gray at low alpha read as almost no edge).
-    /// Tinted dark glass also uses white; light appearance keeps the tint hue
-    /// for tinted glass.
+    /// Dark appearance uses white at a low alpha: the black glass body gives
+    /// the additive rim plenty of contrast. The v27 lens is a narrow, blurred
+    /// band along the straight edges rather than a rim around the whole shape,
+    /// so it keeps a stronger base than v26's full outline. Tinted dark glass
+    /// also uses white; light appearance keeps the tint hue for tinted glass.
     private func baseStrokeColor() -> CGColor {
         if isDark {
-            return CGColor(gray: 1, alpha: 0.5)
+            return CGColor(gray: 1, alpha: style == .v27 ? 0.28 : 0.18)
         }
         if let tint = tint {
             return Self.withAlpha(tint, tint.alpha * 0.3)
@@ -321,30 +323,15 @@ public struct LiquidGlassRenderer {
     /// `LiquidGlassV27.borderStrokeLineWidth`.
     private static let borderLineWidth: CGFloat = 0.1
 
-    /// Visible thickness of the dark rim on the vertical edges, matching
-    /// SwiftUI's `LiquidGlassV27.verticalStrokeLineWidth`.
-    private static let verticalRimLineWidth: CGFloat = 0.1
-
-    /// Opacity applied to the v27 vertical rim in the platform renderers.
-    ///
-    /// SwiftUI composites the rim's black gradient over `.ultraThinMaterial`;
-    /// Core Graphics blends the same alphas into the (brighter) AppKit/UIKit
-    /// material, so the full-strength rim reads distinctly darker than the
-    /// SwiftUI edge. Halving it keeps the vertical edges as subtle as SwiftUI's
-    /// while preserving the curve's shape.
-    private static let verticalRimOpacityScale: CGFloat = 0.5
-
     private func drawV27Outline(
         _ context: CGContext, bounds: CGRect, path: CGPath, strokeBase: CGColor
     ) {
-        // SwiftUI draws this highlight inside the shape. A centered stroke
-        // clipped to the shape reproduces that, so double the width to leave
-        // the full band inside the bounds.
-        let lineWidth = Self.lensLineWidth * 2
+        // SwiftUI strokes the lens path with a centered `stroke` on the shape
+        // edge, so half of the 1 pt band lies outside the shape. Draw it
+        // unclipped at the visible width; the host decoration view's bleed
+        // margin keeps the outer half visible, exactly as for the border below.
+        let lineWidth = Self.lensLineWidth
 
-        context.saveGState()
-        context.addPath(path)
-        context.clip()
         switch shape {
         case .circle:
             let stops = [
@@ -376,15 +363,6 @@ public struct LiquidGlassRenderer {
         case .capsule:
             drawLensHighlight(context, bounds: bounds, cornerRadius: bounds.height / 2,
                               strokeBase: strokeBase, lineWidth: lineWidth)
-        }
-        context.restoreGState()
-
-        // A rounded rect gets a dark rim on the vertical edges of the outer
-        // stroke. It is drawn *before* the full-outline border, matching the
-        // SwiftUI overlay order.
-        if case .roundedRect(let cornerRadius) = shape {
-            let radius = min(max(cornerRadius, 0), min(bounds.width, bounds.height) / 2)
-            drawVerticalRim(context, bounds: bounds, cornerRadius: radius)
         }
 
         // Full-outline border, matching SwiftUI's centered hairline stroke. It
@@ -464,47 +442,6 @@ public struct LiquidGlassRenderer {
         }
     }
 
-    /// Dark rim on the straight left and right edges of a rounded rect, the
-    /// vertical counterpart of ``drawLensHighlight``.
-    ///
-    /// The ``StrokeFalloff`` curve at a high ``StrokeFalloff/verticalPower`` is
-    /// fitted to the vertical straight span, so the rim stays near-solid along
-    /// the edge (its low point is `0.7`, as in SwiftUI) and tapers only close
-    /// to the corner tangents. Painted on a centered 0.1 pt stroke that
-    /// straddles the outline, as in SwiftUI.
-    ///
-    /// The overall opacity is scaled by ``verticalRimOpacityScale`` so the rim
-    /// reads as subtly over the platform material as it does in SwiftUI.
-    private func drawVerticalRim(
-        _ context: CGContext, bounds: CGRect, cornerRadius: CGFloat
-    ) {
-        let edges = Self.verticalEdgesPath(rect: bounds, cornerRadius: cornerRadius)
-        let radius = min(cornerRadius, min(bounds.width, bounds.height) / 2)
-        let cornerFraction = bounds.height > 0 ? Double(radius / bounds.height) : 0
-        let base = CGColor(gray: 0, alpha: Self.verticalRimOpacityScale)
-        let stops = StrokeFalloff.sampledAlphas(
-            low: 0.7,
-            high: 1,
-            power: StrokeFalloff.verticalPower,
-            cornerFraction: cornerFraction
-        ).map { sample in
-            GradientStop(
-                color: Self.withAlpha(base, base.alpha * CGFloat(sample.alpha)),
-                location: CGFloat(sample.location)
-            )
-        }
-        context.saveGState()
-        Self.drawLinearGradient(
-            in: context,
-            stops: stops,
-            start: CGPoint(x: bounds.midX, y: bounds.maxY),
-            end: CGPoint(x: bounds.midX, y: bounds.minY),
-            strokedRegionOf: edges,
-            lineWidth: Self.verticalRimLineWidth
-        )
-        context.restoreGState()
-    }
-
     // MARK: - Gradient helpers
 
     /// Clips the context to the stroked region of `path` and sets the blend
@@ -538,23 +475,6 @@ public struct LiquidGlassRenderer {
         return path
     }
 
-    /// The straight left + right edges of a rounded-rect outline, stopping at
-    /// the corner tangents. Mirrors SwiftUI's private `VerticalEdges` shape.
-    private static func verticalEdgesPath(rect: CGRect, cornerRadius: CGFloat) -> CGPath {
-        let path = CGMutablePath()
-        let r = max(0, min(cornerRadius, min(rect.width, rect.height) / 2))
-        let top = rect.minY + r
-        let bottom = rect.maxY - r
-
-        // Straight edges only, top → bottom; the corner arcs are omitted.
-        path.move(to: CGPoint(x: rect.minX, y: top))
-        path.addLine(to: CGPoint(x: rect.minX, y: bottom))
-        path.move(to: CGPoint(x: rect.maxX, y: top))
-        path.addLine(to: CGPoint(x: rect.maxX, y: bottom))
-
-        return path
-    }
-
     private static func drawLinearGradient(
         in context: CGContext, stops: [GradientStop], start: CGPoint, end: CGPoint
     ) {
@@ -569,21 +489,6 @@ public struct LiquidGlassRenderer {
             )
         }) else { return }
         context.drawLinearGradient(gradient, start: start, end: end, options: [])
-    }
-
-    /// Draws a linear gradient restricted to the stroked region of `path`.
-    private static func drawLinearGradient(
-        in context: CGContext,
-        stops: [GradientStop],
-        start: CGPoint,
-        end: CGPoint,
-        strokedRegionOf path: CGPath,
-        lineWidth: CGFloat
-    ) {
-        context.saveGState()
-        clipStrokedPath(context, path: path, lineWidth: lineWidth, blendMode: .normal)
-        drawLinearGradient(in: context, stops: stops, start: start, end: end)
-        context.restoreGState()
     }
 
     /// Draws a conic (angular) gradient by filling many thin wedges sampled

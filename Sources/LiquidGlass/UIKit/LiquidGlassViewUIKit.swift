@@ -77,10 +77,10 @@ public final class LiquidGlassView: UIView {
     /// Opacity of the frosting material view (`0…1`).
     ///
     /// Lower values let more of the backdrop through, reading as a more
-    /// transparent glass. `nil` (the default) keeps the material at full
-    /// opacity: UIKit's `.systemUltraThinMaterial` already matches SwiftUI's
-    /// `.ultraThinMaterial`, so no easing is needed. Mirrors the AppKit
-    /// ``LiquidGlassView/frostingOpacity`` control.
+    /// transparent glass. `nil` (the default) follows the appearance-matched
+    /// value — full opacity in light appearance, `0.65` in dark, where the
+    /// material otherwise reads as a dense gray next to the native glass.
+    /// Mirrors the AppKit ``LiquidGlassView/frostingOpacity`` control.
     public var frostingOpacity: CGFloat? {
         didSet {
             guard frostingOpacity != oldValue else { return }
@@ -205,10 +205,18 @@ public final class LiquidGlassView: UIView {
         setNeedsLayout()
     }
 
+    /// Opacity of the frosting view for the default material.
+    ///
+    /// UIKit's `.systemUltraThinMaterial` matches SwiftUI's light material at
+    /// full opacity, but in dark appearance it reads as a dense gray next to
+    /// the native glass, so it is eased back to let more of the backdrop
+    /// through.
+    private var automaticFrostingOpacity: CGFloat {
+        traitCollection.userInterfaceStyle == .dark ? 0.65 : 1
+    }
+
     private func applyFrostingOpacity() {
-        // Avoid touching the effect view's alpha unless an override was set:
-        // UIVisualEffectView expects its alpha to stay at 1 by default.
-        let alpha = frostingOpacity ?? 1
+        let alpha = frostingOpacity ?? automaticFrostingOpacity
         if effectView.alpha != alpha {
             effectView.alpha = alpha
         }
@@ -240,6 +248,9 @@ public final class LiquidGlassView: UIView {
     /// Re-reads the scene's active appearance once the view joins a window.
     public override func didMoveToWindow() {
         super.didMoveToWindow()
+        // The dark default depends on the window's appearance, which is not
+        // settled until the view is attached.
+        applyFrostingOpacity()
         updateAppearsActiveAppearance()
     }
 
@@ -321,6 +332,7 @@ public final class LiquidGlassView: UIView {
     public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         if traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
+            applyFrostingOpacity()
             decoration.setNeedsDisplay()
         }
         if traitCollection.activeAppearance != previousTraitCollection?.activeAppearance {

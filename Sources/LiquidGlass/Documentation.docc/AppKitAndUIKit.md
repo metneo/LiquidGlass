@@ -50,7 +50,7 @@ glass.tint = NSColor.systemIndigo.cgColor
 The AppKit frosting follows an appearance-matched default chosen to match SwiftUI's `.ultraThinMaterial`:
 
 - **Light appearance:** `.headerView`, composited at 65% opacity so the glass stays translucent.
-- **Dark appearance:** `.popover`, at full opacity.
+- **Dark appearance:** `.popover`, also composited at 65% opacity — it otherwise reads as a dense gray next to the native dark glass.
 
 Assigning `material` pins a specific `NSVisualEffectView.Material` and restores the automatic opacity. Use `frostingOpacity` to fine-tune the material view's transparency; lower values let more of the backdrop through. Pass `nil` (the default) to follow the appearance-matched value.
 
@@ -84,7 +84,7 @@ view.addLiquidGlassBackground(shape: .roundedRect(cornerRadius: 16))
 
 ### Material and transparency
 
-The UIKit view uses `UIBlurEffect.Style.systemUltraThinMaterial` by default, which already matches SwiftUI's `.ultraThinMaterial`. Set `blurStyle` to use a different system material. `frostingOpacity` mirrors the AppKit control: `nil` keeps the material at full opacity, and lower values make the glass more transparent.
+The UIKit view uses `UIBlurEffect.Style.systemUltraThinMaterial` by default, which matches SwiftUI's `.ultraThinMaterial` in light appearance; in dark appearance the material is composited at 65% opacity so it stays transparent instead of reading gray. Set `blurStyle` to use a different system material. `frostingOpacity` mirrors the AppKit control: `nil` follows the appearance-matched default, and lower values make the glass more transparent.
 
 ```swift
 glass.blurStyle = .systemMaterial

@@ -86,13 +86,15 @@ struct LiquidGlassV27: View {
         tintColor ?? .clear
     }
 
-    /// Luminous sheen over the material.
+    /// Sheen over the material.
     ///
-    /// White in both appearances: the native glass reads lighter than its
-    /// backdrop in dark appearance too, so a black sheen (which darkens the
-    /// body) pulls the fallback away from the system look.
+    /// Light appearance lifts the frosted material with white. Dark appearance
+    /// instead lays a translucent black veil over it: a white sheen over the
+    /// dark material reads as a milky gray, while the native dark glass is a
+    /// dark, see-through pane. The black veil keeps the backdrop showing
+    /// through while pulling the body toward black.
     private var highlightColor: Color {
-        .white.opacity(colorScheme == .dark ? 0.55 * opacity : 1.0 * opacity)
+        colorScheme == .dark ? .black.opacity(0.45 * opacity) : .white.opacity(1.0 * opacity)
     }
 
     /// Shadow color tuned for light/dark modes
@@ -102,15 +104,15 @@ struct LiquidGlassV27: View {
 
     /// Stroke base color for the decorative edge highlights.
     ///
-    /// Dark appearance uses white: the previous mid-gray at low alpha read as
-    /// almost no edge over the dark body. The lens is additionally scaled by
-    /// ``StrokeFalloff``'s high value, so this base stays modest to keep the
-    /// band subtle. Tinted dark glass also uses white so the lens reads as a
-    /// light edge rather than another coat of the body color; light appearance
-    /// keeps the tint hue.
+    /// Dark appearance uses a brighter white than v26's full outline: the lens
+    /// is a narrow, blurred band along the straight edges — not a rim around
+    /// the whole shape — and is scaled by ``StrokeFalloff``'s high value, so it
+    /// needs a stronger base to read at the same weight. Tinted dark glass
+    /// also uses white so the lens reads as a light edge rather than another
+    /// coat of the body color; light appearance keeps the tint hue.
     private var strokeColor: Color {
         if colorScheme == .dark {
-            return Color.white.opacity(0.5)
+            return Color.white.opacity(0.28)
         }
         return tintColor?.opacity(0.3) ?? Color.white
     }
@@ -275,8 +277,8 @@ struct LiquidGlassV27: View {
                     case .roundedRect(let cornerRadius):
                         GeometryReader { proxy in
                             HorizontalEdges(cornerRadius: cornerRadius)
-                                .inset(by: Self.strokeLineWidth / 2)
-                                .strokeBorder(
+//                                .inset(by: Self.strokeLineWidth / 2)
+                                .stroke(
                                     lensGradient(cornerRadius: cornerRadius, size: proxy.size),
                                     lineWidth: Self.strokeLineWidth
                                 )
@@ -284,12 +286,12 @@ struct LiquidGlassV27: View {
                     case .circle:
                         shape
                             .shape
-                            .strokeBorder(circleStrokeGradient, lineWidth: Self.strokeLineWidth)
+                            .stroke(circleStrokeGradient, lineWidth: Self.strokeLineWidth)
                     case .capsule:
                         GeometryReader { proxy in
                             HorizontalEdges(cornerRadius: proxy.size.height / 2)
-                                .inset(by: Self.strokeLineWidth / 2)
-                                .strokeBorder(
+//                                .inset(by: Self.strokeLineWidth / 2)
+                                .stroke(
                                     lensGradient(
                                         cornerRadius: proxy.size.height / 2,
                                         size: proxy.size
@@ -300,7 +302,7 @@ struct LiquidGlassV27: View {
                     }
                 }
                 .blendMode(.plusLighter)
-                .blur(radius: 0.3)
+                .blur(radius: 0.2)
             }
             // Dark rim on the vertical edges of a rounded rect, drawn on the
             // outer stroke. The high-power falloff keeps it near-solid along

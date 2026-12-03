@@ -88,8 +88,8 @@ public final class LiquidGlassView: NSView {
     ///
     /// Lower values let more of the backdrop through, reading as a more
     /// transparent glass. `nil` (the default) follows the appearance-matched
-    /// value — currently `0.65` in light appearance and `1` in dark. Assigning
-    /// a value pins it.
+    /// value — currently `0.65` in both light and dark appearance. Assigning a
+    /// value pins it.
     public var frostingOpacity: CGFloat? {
         didSet { applyFrostingOpacity() }
     }
@@ -111,10 +111,11 @@ public final class LiquidGlassView: NSView {
     ///
     /// `.headerView` in light appearance is brighter and more opaque than
     /// SwiftUI's `.ultraThinMaterial`, so the material view is eased back to
-    /// let more of the backdrop through. Dark appearance keeps the material
-    /// fully opaque.
+    /// let more of the backdrop through. `.popover` in dark appearance is
+    /// dense and gray next to SwiftUI's translucent dark material, so it is
+    /// eased back the same way instead of running fully opaque.
     private var automaticMaterialAlpha: CGFloat {
-        isDarkAppearance ? 1 : 0.65
+        0.65
     }
 
     /// Resolves the frosting opacity from the explicit override or the
