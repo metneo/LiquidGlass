@@ -122,6 +122,11 @@ private struct AppKitGlassPreview: View {
                         
                         Text("Native")
                             .opacity(0)
+                            .frame(width: 100, height: 100)
+                            .glassEffect(in: .circle)
+                        
+                        Text("Native")
+                            .opacity(0)
                             .frame(width: 140, height: 140)
                             .glassEffect(in: .rect(cornerRadius: 16))
                         
@@ -139,6 +144,8 @@ private struct AppKitGlassPreview: View {
                 HStack(spacing: 24) {
                     LiquidGlass(shape: .capsule)
                         .frame(width: 200, height: 60)
+                    LiquidGlass(shape: .circle)
+                        .frame(width: 100, height: 100)
                     LiquidGlass(shape: .roundedRect(cornerRadius: 16))
                         .frame(width: 140, height: 140)
                     LiquidGlass(
@@ -153,6 +160,8 @@ private struct AppKitGlassPreview: View {
                 HStack(spacing: 24) {
                     AppKitGlass(shape: .capsule, style: style)
                         .frame(width: 200, height: 60)
+                    AppKitGlass(shape: .circle, style: style)
+                        .frame(width: 100, height: 100)
                     AppKitGlass(shape: .roundedRect(cornerRadius: 16), style: style)
                         .frame(width: 140, height: 140)
                     AppKitGlass(

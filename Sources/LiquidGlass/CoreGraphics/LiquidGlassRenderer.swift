@@ -84,12 +84,14 @@ public struct LiquidGlassRenderer {
 
     /// Inset the platform hosts apply to the shape inside their bounds.
     ///
-    /// The outline is stroked *centered* on the shape edge, so half of the 1 pt
-    /// line falls outside the shape. The platform hosts inset the shape by this
-    /// amount so the stroke stays strictly inside the view — a little past half
-    /// the line width, leaving room for the v27 lens blur taps and for
-    /// antialiasing at the boundary. A host that clips to its bounds therefore
-    /// cannot cut the border (notably at the top and bottom of a circle).
+    /// Strokes are *centered* on their path, so half of each line falls outside
+    /// it. The platform hosts inset the shape by this amount so the border and
+    /// the v27 highlight — itself inset from the shape by
+    /// ``LiquidGlassMetrics/highlightInset`` in light appearance — stay
+    /// strictly inside the view,
+    /// with room left for the v27 lens blur taps and for antialiasing at the
+    /// boundary. A host that clips to its bounds therefore cannot cut the
+    /// border (notably at the top and bottom of a circle).
     static let outlineInset: CGFloat = 1
 
     // MARK: - Public API
@@ -137,6 +139,25 @@ public struct LiquidGlassRenderer {
         case .v27:
             drawV27Outline(context, bounds: shapeBounds, path: path, strokeBase: strokeBase)
         }
+    }
+
+    // MARK: - V27 highlight geometry
+
+    /// The rectangle covered by the v27 highlight stroke: the shape inset by
+    /// ``LiquidGlassMetrics/highlightInset`` so the centered line stays inside
+    /// the glass edge.
+    private func highlightRect(in bounds: CGRect) -> CGRect {
+        let dx = min(LiquidGlassMetrics.highlightInset, bounds.width / 2)
+        let dy = min(LiquidGlassMetrics.highlightInset, bounds.height / 2)
+        return bounds.insetBy(dx: dx, dy: dy)
+    }
+
+    /// The v27 highlight stroke's path for `bounds`. Falls back to the
+    /// un-inset shape when the bounds are too small to inset.
+    private func highlightPath(in bounds: CGRect) -> CGPath {
+        let rect = highlightRect(in: bounds)
+        guard rect.width > 0, rect.height > 0 else { return shape.path(in: bounds) }
+        return shape.path(in: rect)
     }
 
     // MARK: - Inactive stand-in
@@ -338,11 +359,14 @@ public struct LiquidGlassRenderer {
     private func drawV27Outline(
         _ context: CGContext, bounds: CGRect, path: CGPath, strokeBase: CGColor
     ) {
-        // SwiftUI strokes the lens path with a centered `stroke` on the shape
-        // edge, so half of the 1 pt band lies outside the shape. Draw it
-        // unclipped at the visible width; the host insets the shape inside its
-        // bounds, keeping the outer half visible, exactly as for the border below.
         let lineWidth = Self.lensLineWidth
+
+        // In light appearance the centered highlight is inset by half its line
+        // width so the whole 1 pt band stays inside the glass edge, exactly as
+        // the SwiftUI v27 renderer does (``LiquidGlassMetrics/highlightInset``).
+        // Dark appearance keeps the stroke centered on the edge. Gradients stay
+        // measured from the full shape, so their geometry is unchanged.
+        let strokeRect = isDark ? bounds : highlightRect(in: bounds)
 
         switch shape {
         case .circle:
@@ -351,13 +375,15 @@ public struct LiquidGlassRenderer {
                 GradientStop(color: Self.withAlpha(strokeBase, 0), location: 0.5),
                 GradientStop(color: strokeBase, location: 1),
             ]
+            let strokePath = isDark ? path : highlightPath(in: bounds)
             // SwiftUI gives the circle outline the same additive blend and
             // 0.3 pt blur as the lens, so it uses the same tap loop.
             for tap in Self.lensBlurTaps {
                 context.saveGState()
                 context.translateBy(x: tap.dx, y: tap.dy)
                 Self.clipStrokedPath(
-                    context, path: path, lineWidth: lineWidth, blendMode: .plusLighter
+                    context, path: strokePath, lineWidth: lineWidth,
+                    blendMode: .plusLighter
                 )
                 context.setAlpha(tap.weight)
                 Self.drawLinearGradient(
@@ -369,12 +395,15 @@ public struct LiquidGlassRenderer {
                 context.restoreGState()
             }
         case .roundedRect(let cornerRadius):
-            let radius = min(max(cornerRadius, 0), min(bounds.width, bounds.height) / 2)
-            drawLensHighlight(context, bounds: bounds, cornerRadius: radius,
-                              strokeBase: strokeBase, lineWidth: lineWidth)
+            drawLensHighlight(
+                context, bounds: bounds, strokeRect: strokeRect,
+                cornerRadius: cornerRadius, strokeBase: strokeBase, lineWidth: lineWidth
+            )
         case .capsule:
-            drawLensHighlight(context, bounds: bounds, cornerRadius: bounds.height / 2,
-                              strokeBase: strokeBase, lineWidth: lineWidth)
+            drawLensHighlight(
+                context, bounds: bounds, strokeRect: strokeRect,
+                cornerRadius: bounds.height / 2, strokeBase: strokeBase, lineWidth: lineWidth
+            )
         }
 
         // Full-outline border, matching SwiftUI's centered hairline stroke. It
@@ -399,11 +428,17 @@ public struct LiquidGlassRenderer {
     /// for a gradient-filled stroke, so it is approximated by redrawing the
     /// stroke once per tap of a small tent filter (``lensBlurTaps``), each at a
     /// sub-pixel offset and partial alpha.
+    ///
+    /// - Parameters:
+    ///   - bounds: The full shape rectangle. The gradient span and its falloff
+    ///     are measured from here, matching SwiftUI's `lensGradient`.
+    ///   - strokeRect: The inset rectangle the highlight line is stroked on
+    ///     (``highlightRect(in:)``).
     private func drawLensHighlight(
-        _ context: CGContext, bounds: CGRect, cornerRadius: CGFloat,
-        strokeBase: CGColor, lineWidth: CGFloat
+        _ context: CGContext, bounds: CGRect, strokeRect: CGRect,
+        cornerRadius: CGFloat, strokeBase: CGColor, lineWidth: CGFloat
     ) {
-        let edges = Self.horizontalEdgesPath(rect: bounds, cornerRadius: cornerRadius)
+        let edges = Self.horizontalEdgesPath(rect: strokeRect, cornerRadius: cornerRadius)
         let radius = min(cornerRadius, min(bounds.width, bounds.height) / 2)
         let cornerFraction = bounds.width > 0 ? Double(radius / bounds.width) : 0
         let stops = Self.lensHighlightStops(base: strokeBase, cornerFraction: cornerFraction)

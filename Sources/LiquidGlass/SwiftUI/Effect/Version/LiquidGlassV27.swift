@@ -230,15 +230,17 @@ struct LiquidGlassV27: View {
             // The open `HorizontalEdges` path cannot use `strokeBorder`: that
             // insets, strokes, and then clips to the shape's *fill* region —
             // which is empty for an open path, erasing the whole highlight.
-            // Insetting the path by half the line width and using a centered
-            // `stroke` places the full line inside the shape instead.
+            // Insetting the path by ``LiquidGlassMetrics/highlightInset`` and
+            // using a centered `stroke` places the full line inside the shape
+            // instead. Only the light appearance insets; dark appearance keeps
+            // the stroke centered on the edge.
             .overlay {
                 Group {
                     switch shape {
                     case .roundedRect(let cornerRadius):
                         GeometryReader { proxy in
                             HorizontalEdges(cornerRadius: cornerRadius)
-                                .inset(by: colorScheme == .dark ? 0 : Self.strokeLineWidth / 2)
+                                .inset(by: colorScheme == .dark ? 0 : LiquidGlassMetrics.highlightInset)
                                 .stroke(
                                     lensGradient(cornerRadius: cornerRadius, size: proxy.size),
                                     lineWidth: Self.strokeLineWidth
@@ -247,12 +249,12 @@ struct LiquidGlassV27: View {
                     case .circle:
                         shape
                             .shape
-                            .inset(by: colorScheme == .dark ? 0 : Self.strokeLineWidth / 2)
+                            .inset(by: colorScheme == .dark ? 0 : LiquidGlassMetrics.highlightInset)
                             .stroke(circleStrokeGradient, lineWidth: Self.strokeLineWidth)
                     case .capsule:
                         GeometryReader { proxy in
                             HorizontalEdges(cornerRadius: proxy.size.height / 2)
-                                .inset(by: colorScheme == .dark ? 0 : Self.strokeLineWidth / 2)
+                                .inset(by: colorScheme == .dark ? 0 : LiquidGlassMetrics.highlightInset)
                                 .stroke(
                                     lensGradient(
                                         cornerRadius: proxy.size.height / 2,
