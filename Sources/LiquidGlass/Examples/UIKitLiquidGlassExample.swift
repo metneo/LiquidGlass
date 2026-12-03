@@ -190,7 +190,7 @@ private final class UIKitClippingPreviewView: UIView {
 
         subtitleLabel.text = "Each glass fills a clipping container edge-to-edge"
         subtitleLabel.font = .preferredFont(forTextStyle: .caption1)
-        subtitleLabel.textColor = .secondaryLabelColor
+        subtitleLabel.textColor = .secondaryLabel
         subtitleLabel.textAlignment = .center
 
         addSubview(titleLabel)
@@ -224,7 +224,7 @@ private final class UIKitClippingPreviewView: UIView {
                 let label = UILabel()
                 label.text = "\(styleName) · \(shapeName)"
                 label.font = .preferredFont(forTextStyle: .caption2)
-                label.textColor = .secondaryLabelColor
+                label.textColor = .secondaryLabel
                 label.textAlignment = .center
 
                 addSubview(container)
