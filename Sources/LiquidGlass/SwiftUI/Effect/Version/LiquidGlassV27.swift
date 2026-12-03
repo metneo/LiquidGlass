@@ -119,7 +119,7 @@ struct LiquidGlassV27: View {
 
     /// Subtle gray full-outline border color.
     private var grayBorder: Color {
-        Color.black.opacity(colorScheme == .dark ? 0.3 : 0.7)
+        Color.black.opacity(colorScheme == .dark ? 0.15 : 0.4)
     }
 
     /// Dark rim color for the outer border's left and right sides.
@@ -277,8 +277,8 @@ struct LiquidGlassV27: View {
                     case .roundedRect(let cornerRadius):
                         GeometryReader { proxy in
                             HorizontalEdges(cornerRadius: cornerRadius)
-                                .inset(by: colorScheme == .dark ? 0 : Self.strokeLineWidth / 2)
-                                .stroke(
+                                .inset(by: colorScheme == .dark ? 0 : Self.strokeLineWidth/2)
+                                .strokeBorder(
                                     lensGradient(cornerRadius: cornerRadius, size: proxy.size),
                                     lineWidth: Self.strokeLineWidth
                                 )
@@ -303,24 +303,7 @@ struct LiquidGlassV27: View {
                     }
                 }
                 .blendMode(.plusLighter)
-                .blur(radius: colorScheme == .dark ? 0.3 : 0.5)
-            }
-            // Dark rim on the vertical edges of a rounded rect, drawn on the
-            // outer stroke. The high-power falloff keeps it near-solid along
-            // the edge and tapers only near the corners.
-            .overlay {
-                if case .roundedRect(let cornerRadius) = shape {
-                    GeometryReader { proxy in
-                        VerticalEdges(cornerRadius: cornerRadius)
-                            .stroke(
-                                verticalBorderGradient(
-                                    cornerRadius: cornerRadius,
-                                    size: proxy.size
-                                ),
-                                lineWidth: Self.verticalStrokeLineWidth
-                            )
-                    }
-                }
+                .blur(radius: colorScheme == .dark ? 0.3 : 0.2)
             }
             .overlay {
                 shape

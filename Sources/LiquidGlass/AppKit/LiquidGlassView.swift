@@ -68,10 +68,10 @@ public final class LiquidGlassView: NSView {
 
     /// The system frosting material.
     ///
-    /// Unless set explicitly, it follows the appearance-matched default that
-    /// most closely matches SwiftUI's `.ultraThinMaterial`: `.headerView` in
-    /// light appearance and `.popover` in dark appearance. Assigning a material
-    /// pins it (restoring the automatic frosting opacity unless
+    /// Unless set explicitly, it follows the default that most closely matches
+    /// SwiftUI's `.ultraThinMaterial`: `.popover` in both light and dark
+    /// appearance. Assigning a material
+    /// pins it (restoring the default frosting opacity unless
     /// ``frostingOpacity`` is set), stopping the automatic appearance switching.
     public var material: NSVisualEffectView.Material {
         didSet {
@@ -87,9 +87,8 @@ public final class LiquidGlassView: NSView {
     /// Opacity of the frosting material view (`0…1`).
     ///
     /// Lower values let more of the backdrop through, reading as a more
-    /// transparent glass. `nil` (the default) follows the appearance-matched
-    /// value — currently `0.65` in both light and dark appearance. Assigning a
-    /// value pins it.
+    /// transparent glass. `nil` (the default) keeps the material at full
+    /// opacity. Assigning a value pins it.
     public var frostingOpacity: CGFloat? {
         didSet { applyFrostingOpacity() }
     }
@@ -101,28 +100,23 @@ public final class LiquidGlassView: NSView {
     /// explicit user choice.
     private var isApplyingAutomaticMaterial = false
 
-    /// The material that best matches `.ultraThinMaterial` for the current
-    /// appearance (measured against the SwiftUI renderer).
-    private var automaticMaterial: NSVisualEffectView.Material {
-        isDarkAppearance ? .popover : .headerView
-    }
-
-    /// Opacity of the frosting view for the automatic material.
+    /// The material that best matches `.ultraThinMaterial` (measured against
+    /// the SwiftUI renderer).
     ///
-    /// `.headerView` in light appearance is brighter and more opaque than
-    /// SwiftUI's `.ultraThinMaterial`, so the material view is eased back to
-    /// let more of the backdrop through. `.popover` in dark appearance is
-    /// dense and gray next to SwiftUI's translucent dark material, so it is
-    /// eased back the same way instead of running fully opaque.
-    private var automaticMaterialAlpha: CGFloat {
-        0.65
+    /// Both appearances use `.popover`. Light appearance previously used
+    /// `.headerView`, which is bright and nearly opaque at full strength and
+    /// hid the blur behind a white surface.
+    private var automaticMaterial: NSVisualEffectView.Material {
+        .popover
     }
 
     /// Resolves the frosting opacity from the explicit override or the
-    /// appearance-matched default, then applies it to the material view.
+    /// default (full opacity), then applies it to the material view.
+    ///
+    /// At full opacity only the material's blurred backdrop is visible; any
+    /// value below 1 lets the unblurred content behind the view show through.
     private func applyFrostingOpacity() {
-        let base = isUsingAutomaticMaterial ? automaticMaterialAlpha : 1
-        effectView.alphaValue = frostingOpacity ?? base
+        effectView.alphaValue = frostingOpacity ?? 1
     }
 
     /// Whether to show the shape-matched pointer-hover fill, mirroring the
@@ -198,9 +192,9 @@ public final class LiquidGlassView: NSView {
     /// Creates a glass view. Use `.frame` / constraints to size it.
     ///
     /// - Parameter material: The system frosting material. Pass `nil` (the
-    ///   default) to follow the appearance-matched default that best matches
-    ///   SwiftUI's `.ultraThinMaterial` — `.headerView` in light appearance,
-    ///   `.popover` in dark appearance. Pass a material to pin it.
+    ///   default) to follow the default that best matches SwiftUI's
+    ///   `.ultraThinMaterial` — `.popover` in both light and dark appearance.
+    ///   Pass a material to pin it.
     public init(
         shape: LiquidGlassShape,
         tint: CGColor? = nil,
@@ -213,7 +207,7 @@ public final class LiquidGlassView: NSView {
         self.tint = tint
         self.opacity = opacity
         self.style = style
-        self.material = material ?? .headerView
+        self.material = material ?? .popover
         self.isUsingAutomaticMaterial = material == nil
         self.hoverEffect = hoverEffect
         super.init(frame: .zero)
@@ -225,7 +219,7 @@ public final class LiquidGlassView: NSView {
         tint = nil
         opacity = 0.6
         style = .v26
-        material = .headerView
+        material = .popover
         isUsingAutomaticMaterial = true
         hoverEffect = false
         super.init(coder: coder)
@@ -236,9 +230,9 @@ public final class LiquidGlassView: NSView {
         wantsLayer = true
 
         // Layer-backed NSViews default to `masksToBounds = true`. The frosted
-        // backdrop is already masked to the shape by `maskContainer`, but the
-        // decoration view draws with a bleed margin outside the frame (so the
-        // v27 border's outer half survives), which the root layer must not clip.
+        // backdrop is masked to the shape by `maskContainer`, and the decoration
+        // draws its outline inset inside the bounds; keep the root layer
+        // unclipped so the outline's antialiased edge is never cut.
         layer?.masksToBounds = false
 
         maskContainer.wantsLayer = true
@@ -278,10 +272,7 @@ public final class LiquidGlassView: NSView {
         maskContainer.frame = bounds
         hoverView.frame = maskContainer.bounds
         effectView.frame = maskContainer.bounds
-        decoration.frame = bounds.insetBy(
-            dx: -DecorationView.bleed,
-            dy: -DecorationView.bleed
-        )
+        decoration.frame = bounds
         updateGlassLayers()
     }
 
@@ -447,7 +438,8 @@ public final class LiquidGlassView: NSView {
     /// Rebuilds the cached shape path when the geometry changed, then applies
     /// it to the backdrop mask.
     private func updateGlassLayers() {
-        let path = glassPath(in: CGRect(origin: .zero, size: bounds.size))
+        let inset = LiquidGlassRenderer.outlineInset
+        let path = glassPath(in: bounds.insetBy(dx: inset, dy: inset))
         withDisabledLayerActions {
             updateMask(path: path)
         }
@@ -519,11 +511,6 @@ public final class LiquidGlassView: NSView {
 /// Coordinate system stays Core Graphics “y up” (AppKit's default), which is
 /// what ``LiquidGlassRenderer`` expects.
 private final class DecorationView: NSView {
-    /// Margin drawn around the glass shape so centered strokes (notably the
-    /// v27 gray border) can render their outer half, matching SwiftUI's
-    /// unclipped strokes.
-    static let bleed: CGFloat = 2
-
     var shape: LiquidGlassShape = .capsule { didSet { needsDisplay = true } }
     var tint: CGColor? { didSet { needsDisplay = true } }
     var opacity: CGFloat = 0.6 { didSet { needsDisplay = true } }
@@ -543,7 +530,10 @@ private final class DecorationView: NSView {
         ).draw(
             in: context,
             size: bounds.size,
-            shapeRect: bounds.insetBy(dx: Self.bleed, dy: Self.bleed)
+            shapeRect: bounds.insetBy(
+                dx: LiquidGlassRenderer.outlineInset,
+                dy: LiquidGlassRenderer.outlineInset
+            )
         )
     }
 }

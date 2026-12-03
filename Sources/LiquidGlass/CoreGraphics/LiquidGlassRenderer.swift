@@ -80,6 +80,17 @@ public struct LiquidGlassRenderer {
         self.isInactive = isInactive
     }
 
+    // MARK: - Layout
+
+    /// Inset the platform hosts apply to the shape inside their bounds.
+    ///
+    /// The outline is stroked *centered* on the shape edge, so half of the 1 pt
+    /// line falls outside the shape. Insetting the shape by half the line width
+    /// puts the stroke's outer edge exactly on the view's bounds: a host that
+    /// clips to its bounds cannot cut the border, and no transparent ring is
+    /// left between the stroke and the edge.
+    static let outlineInset: CGFloat = 0.5
+
     // MARK: - Public API
 
     /// Draws the entire glass effect into `context`, covering `size`.
@@ -90,10 +101,9 @@ public struct LiquidGlassRenderer {
     /// macOS or a `UIVisualEffectView` on iOS/tvOS).
     ///
     /// - Parameter shapeRect: The rectangle the glass shape occupies within
-    ///   `context`, in points. Pass a rect inset from the drawable bounds to
-    ///   leave a bleed margin around the shape, so centered strokes can render
-    ///   their outer half (as SwiftUI's unclipped strokes do). Defaults to the
-    ///   full `size`.
+    ///   `context`, in points. The platform hosts pass their bounds inset by
+    ///   `outlineInset`, so centered strokes render their outer half inside
+    ///   the view instead of being clipped by it. Defaults to the full `size`.
     public func draw(in context: CGContext, size: CGSize, shapeRect: CGRect? = nil) {
         let shapeBounds = shapeRect ?? CGRect(origin: .zero, size: size)
         guard shapeBounds.width.isFinite, shapeBounds.width > 0,
@@ -136,7 +146,7 @@ public struct LiquidGlassRenderer {
     /// The fill is fully opaque so content stacked underneath cannot show
     /// through, and tint/style/opacity are intentionally ignored. The 1 pt
     /// border is a centered stroke, so its outer half renders in the host's
-    /// bleed margin exactly as SwiftUI's unclipped `.stroke` does.
+    /// host's bounds exactly as SwiftUI's unclipped `.stroke` does.
     private func drawInactive(_ context: CGContext, path: CGPath) {
         context.saveGState()
         context.addPath(path)
@@ -261,8 +271,8 @@ public struct LiquidGlassRenderer {
 
         context.saveGState()
         // Match SwiftUI's centered, unclipped 1 pt stroke exactly (half the
-        // line falls outside the shape). The decoration view's bleed margin
-        // leaves room for the outer half, so this needs no shape clip — and
+        // line falls outside the shape). The host insets the shape inside its
+        // bounds, leaving room for the outer half, so this needs no shape clip — and
         // doubling the width instead would make the rim twice as thick (and
         // therefore much brighter) than the SwiftUI renderer's.
         Self.clipStrokedPath(context, path: path, lineWidth: 1, blendMode: .normal)
@@ -328,8 +338,8 @@ public struct LiquidGlassRenderer {
     ) {
         // SwiftUI strokes the lens path with a centered `stroke` on the shape
         // edge, so half of the 1 pt band lies outside the shape. Draw it
-        // unclipped at the visible width; the host decoration view's bleed
-        // margin keeps the outer half visible, exactly as for the border below.
+        // unclipped at the visible width; the host insets the shape inside its
+        // bounds, keeping the outer half visible, exactly as for the border below.
         let lineWidth = Self.lensLineWidth
 
         switch shape {
@@ -366,8 +376,7 @@ public struct LiquidGlassRenderer {
         }
 
         // Full-outline border, matching SwiftUI's centered hairline stroke. It
-        // is drawn *unclipped* so its outer half renders in the host's bleed
-        // margin.
+        // is drawn *unclipped* so its outer half stays inside the host's bounds.
         let border = CGColor(gray: 0, alpha: isDark ? 0.3 : 0.7)
         context.saveGState()
         context.addPath(path)

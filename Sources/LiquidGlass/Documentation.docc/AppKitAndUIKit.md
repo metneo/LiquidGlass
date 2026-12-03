@@ -49,10 +49,10 @@ glass.tint = NSColor.systemIndigo.cgColor
 
 The AppKit frosting follows an appearance-matched default chosen to match SwiftUI's `.ultraThinMaterial`:
 
-- **Light appearance:** `.headerView`, composited at 65% opacity so the glass stays translucent.
-- **Dark appearance:** `.popover`, also composited at 65% opacity — it otherwise reads as a dense gray next to the native dark glass.
+- **Light appearance:** `.popover`, composited at full opacity.
+- **Dark appearance:** `.popover`, also composited at full opacity.
 
-Assigning `material` pins a specific `NSVisualEffectView.Material` and restores the automatic opacity. Use `frostingOpacity` to fine-tune the material view's transparency; lower values let more of the backdrop through. Pass `nil` (the default) to follow the appearance-matched value.
+Assigning `material` pins a specific `NSVisualEffectView.Material` and restores the default opacity. Use `frostingOpacity` to fine-tune the material view's transparency; lower values let more of the backdrop through. Pass `nil` (the default) to keep the material at full opacity. Note that the system materials are themselves translucent, so content behind the glass shows through, blurred.
 
 ```swift
 glass.material = .popover       // pins the material
@@ -84,11 +84,10 @@ view.addLiquidGlassBackground(shape: .roundedRect(cornerRadius: 16))
 
 ### Material and transparency
 
-The UIKit view uses `UIBlurEffect.Style.systemUltraThinMaterial` by default, which matches SwiftUI's `.ultraThinMaterial` in light appearance; in dark appearance the material is composited at 65% opacity so it stays transparent instead of reading gray. Set `blurStyle` to use a different system material. `frostingOpacity` mirrors the AppKit control: `nil` follows the appearance-matched default, and lower values make the glass more transparent.
+The UIKit view uses `UIBlurEffect.Style.systemUltraThinMaterial` by default, which matches SwiftUI's `.ultraThinMaterial`. Set `blurStyle` to a thinner or thicker system material to change the glass's density. The effect view is never alpha-blended: setting `alpha` below 1 on a `UIVisualEffectView` breaks its blur, so UIKit has no `frostingOpacity` control.
 
 ```swift
 glass.blurStyle = .systemMaterial
-glass.frostingOpacity = 0.8
 ```
 
 ## Shapes
@@ -103,7 +102,7 @@ LiquidGlassShape.capsule
 
 ## Convenience backgrounds
 
-Both platforms provide `addLiquidGlassBackground(shape:tint:opacity:style:...)`, which inserts a `LiquidGlassView` at the back of the receiver's subview stack and returns it for further tuning. The AppKit variant also takes `hoverEffect:`; the UIKit variant takes `frostingOpacity:`.
+Both platforms provide `addLiquidGlassBackground(shape:tint:opacity:style:...)`, which inserts a `LiquidGlassView` at the back of the receiver's subview stack and returns it for further tuning. The AppKit variant also takes `hoverEffect:`.
 
 ## Styles
 
@@ -116,7 +115,7 @@ The v27 highlight samples the same edge-falloff curve as the SwiftUI renderer, s
 
 Set `style` directly on the view; the platform views do not read the SwiftUI `liquidGlassVersion(_:)` environment.
 
-The v27 border is a centered stroke, so its outer half renders just outside the shape; the 2 pt bleed margin around the decoration lets it stay visible without covering the lens highlight.
+The v27 border is a centered stroke, so its outer half renders just outside the shape; the decoration insets the shape by `outlineInset` inside the host bounds, so the stroke stays visible without covering the lens highlight and cannot be clipped by a host that clips to its bounds.
 
 ## Layer model
 

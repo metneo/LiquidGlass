@@ -14,7 +14,7 @@ import UIKit
 
 /// Hosts the UIKit ``LiquidGlassView`` inside SwiftUI so Xcode previews can
 /// render the pure-UIKit glass implementation.
-private struct UIKitGlass: UIViewRepresentable {
+struct UIKitGlass: UIViewRepresentable {
     var shape: LiquidGlassShape
     var tint: Color?
     var opacity: CGFloat = 0.6

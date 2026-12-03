@@ -12,7 +12,7 @@ import SwiftUI
 
 /// Hosts the AppKit ``LiquidGlassView`` inside SwiftUI so Xcode previews can
 /// render the pure-AppKit glass implementation.
-private struct AppKitGlass: NSViewRepresentable {
+struct AppKitGlass: NSViewRepresentable {
     var shape: LiquidGlassShape
     var tint: CGColor?
     var opacity: CGFloat = 0.6
@@ -205,6 +205,157 @@ private struct AppKitGlassHoverPreview: View {
             }
             .padding(40)
         }
+    }
+}
+
+#Preview("AppKit Glass Clipping") {
+    ClippingPreviewRepresentable()
+}
+
+/// SwiftUI wrapper around the AppKit-composed clipping preview.
+private struct ClippingPreviewRepresentable: NSViewRepresentable {
+    func makeNSView(context: Context) -> ClippingPreviewView {
+        ClippingPreviewView()
+    }
+
+    func updateNSView(_ view: ClippingPreviewView, context: Context) {}
+}
+
+/// The clipping test composed entirely in AppKit: each ``LiquidGlassView`` fills
+/// a container whose layer clips to its bounds, so any part of the outline that
+/// spilled past the view bounds would be cut off. The red frame marks the
+/// clipping bounds, a few points outside the glass — the stroke should stay
+/// whole right up to it.
+private final class ClippingPreviewView: NSView {
+    private struct Sample {
+        let marker: NSView
+        let container: NSView
+        let label: NSTextField
+    }
+
+    private let titleLabel = NSTextField(labelWithString: "Edge-to-edge in a clipping host")
+    private let subtitleLabel = NSTextField(
+        labelWithString: "The outline should stay whole right up to the red bounds"
+    )
+    private var samples: [Sample] = []
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        setUp()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        setUp()
+    }
+
+    private func setUp() {
+        wantsLayer = true
+
+        titleLabel.font = .preferredFont(forTextStyle: .headline)
+        titleLabel.alignment = .center
+        subtitleLabel.font = .preferredFont(forTextStyle: .caption1)
+        subtitleLabel.textColor = .secondaryLabelColor
+        subtitleLabel.alignment = .center
+        addSubview(titleLabel)
+        addSubview(subtitleLabel)
+
+        let configs: [(LiquidGlassShape, LiquidGlassRenderer.Style, String)] = [
+            (.capsule, .v26, "v26 · capsule"),
+            (.roundedRect(cornerRadius: 16), .v27, "v27 · rounded rect"),
+            (.circle, .v26, "v26 · circle"),
+            (.capsule, .v27, "v27 · capsule"),
+        ]
+
+        for (shape, style, name) in configs {
+            // The red marker sits a few points outside the clipping container,
+            // so it marks the bounds without covering the stroke under test.
+            let marker = NSView()
+            marker.wantsLayer = true
+            marker.layer?.borderColor = NSColor.systemRed.withAlphaComponent(0.75).cgColor
+            marker.layer?.borderWidth = 1
+
+            let container = NSView()
+            container.wantsLayer = true
+            container.layer?.masksToBounds = true
+
+            let glass = LiquidGlassView(shape: shape, style: style)
+            glass.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(glass)
+            NSLayoutConstraint.activate([
+                glass.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                glass.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                glass.topAnchor.constraint(equalTo: container.topAnchor),
+                glass.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            ])
+
+            let label = NSTextField(labelWithString: name)
+            label.font = .preferredFont(forTextStyle: .caption2)
+            label.textColor = .secondaryLabelColor
+            label.alignment = .center
+
+            addSubview(marker)
+            addSubview(container)
+            addSubview(label)
+            samples.append(Sample(marker: marker, container: container, label: label))
+        }
+    }
+
+    override func layout() {
+        super.layout()
+
+        let padding: CGFloat = 32
+        let spacing: CGFloat = 24
+        let cellSize = NSSize(width: 160, height: 90)
+        let labelHeight: CGFloat = 18
+        let markerInset: CGFloat = 3
+
+        var y = bounds.maxY - padding
+
+        let titleHeight = titleLabel.intrinsicContentSize.height
+        titleLabel.frame = NSRect(
+            x: padding, y: y - titleHeight,
+            width: bounds.width - padding * 2, height: titleHeight
+        )
+        y -= titleHeight + 4
+
+        let subtitleHeight = subtitleLabel.intrinsicContentSize.height
+        subtitleLabel.frame = NSRect(
+            x: padding, y: y - subtitleHeight,
+            width: bounds.width - padding * 2, height: subtitleHeight
+        )
+        y -= subtitleHeight + spacing
+
+        let rowWidth = cellSize.width * 2 + spacing
+        let startX = (bounds.width - rowWidth) / 2
+
+        for row in 0..<2 {
+            for column in 0..<2 {
+                let index = row * 2 + column
+                guard index < samples.count else { continue }
+                let sample = samples[index]
+                let x = startX + CGFloat(column) * (cellSize.width + spacing)
+                let cell = NSRect(
+                    x: x, y: y - cellSize.height,
+                    width: cellSize.width, height: cellSize.height
+                )
+                sample.marker.frame = cell
+                sample.container.frame = cell.insetBy(dx: markerInset, dy: markerInset)
+                sample.label.frame = NSRect(
+                    x: x, y: cell.minY - labelHeight - 4,
+                    width: cellSize.width, height: labelHeight
+                )
+            }
+            y -= cellSize.height + labelHeight + 4 + spacing
+        }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let gradient = NSGradient(colors: [
+            NSColor.systemPurple.withAlphaComponent(0.3),
+            NSColor.systemBlue.withAlphaComponent(0.3),
+        ])
+        gradient?.draw(in: bounds, angle: -45)
     }
 }
 

@@ -67,24 +67,14 @@ public final class LiquidGlassView: UIView {
     }
 
     /// The system frosted-material style. Defaults to `.systemUltraThinMaterial`.
+    ///
+    /// This is how to tune the glass's density on UIKit: the effect view must
+    /// stay at full opacity, because alpha-blending a `UIVisualEffectView`
+    /// breaks its blur. Use a thinner or thicker style instead.
     public var blurStyle: UIBlurEffect.Style {
         didSet {
             guard blurStyle != oldValue else { return }
             effectView.effect = UIBlurEffect(style: blurStyle)
-        }
-    }
-
-    /// Opacity of the frosting material view (`0…1`).
-    ///
-    /// Lower values let more of the backdrop through, reading as a more
-    /// transparent glass. `nil` (the default) follows the appearance-matched
-    /// value — full opacity in light appearance, `0.65` in dark, where the
-    /// material otherwise reads as a dense gray next to the native glass.
-    /// Mirrors the AppKit ``LiquidGlassView/frostingOpacity`` control.
-    public var frostingOpacity: CGFloat? {
-        didSet {
-            guard frostingOpacity != oldValue else { return }
-            applyFrostingOpacity()
         }
     }
 
@@ -136,8 +126,7 @@ public final class LiquidGlassView: UIView {
         tint: CGColor? = nil,
         opacity: CGFloat = 0.6,
         style: LiquidGlassRenderer.Style = .v26,
-        blurStyle: UIBlurEffect.Style = .systemUltraThinMaterial,
-        frostingOpacity: CGFloat? = nil
+        blurStyle: UIBlurEffect.Style = .systemUltraThinMaterial
     ) {
         self.init(frame: .zero)
         self.shape = shape
@@ -145,7 +134,6 @@ public final class LiquidGlassView: UIView {
         self.opacity = opacity
         self.style = style
         self.blurStyle = blurStyle
-        self.frostingOpacity = frostingOpacity
         // `commonInit()` seeded the decoration with the defaults held before
         // these assignments. Push the requested configuration explicitly so
         // initialization does not depend on property observers having run —
@@ -199,27 +187,9 @@ public final class LiquidGlassView: UIView {
         decoration.opacity = opacity
         decoration.style = style
         effectView.effect = UIBlurEffect(style: blurStyle)
-        applyFrostingOpacity()
         updateFrosting()
         updateAppearsActiveAppearance()
         setNeedsLayout()
-    }
-
-    /// Opacity of the frosting view for the default material.
-    ///
-    /// UIKit's `.systemUltraThinMaterial` matches SwiftUI's light material at
-    /// full opacity, but in dark appearance it reads as a dense gray next to
-    /// the native glass, so it is eased back to let more of the backdrop
-    /// through.
-    private var automaticFrostingOpacity: CGFloat {
-        traitCollection.userInterfaceStyle == .dark ? 0.65 : 1
-    }
-
-    private func applyFrostingOpacity() {
-        let alpha = frostingOpacity ?? automaticFrostingOpacity
-        if effectView.alpha != alpha {
-            effectView.alpha = alpha
-        }
     }
 
     // MARK: - Layout
@@ -227,10 +197,7 @@ public final class LiquidGlassView: UIView {
     public override func layoutSubviews() {
         super.layoutSubviews()
         frostContainer.frame = bounds
-        decoration.frame = bounds.insetBy(
-            dx: -DecorationView.bleed,
-            dy: -DecorationView.bleed
-        )
+        decoration.frame = bounds
         updateFrosting()
     }
 
@@ -248,9 +215,6 @@ public final class LiquidGlassView: UIView {
     /// Re-reads the scene's active appearance once the view joins a window.
     public override func didMoveToWindow() {
         super.didMoveToWindow()
-        // The dark default depends on the window's appearance, which is not
-        // settled until the view is attached.
-        applyFrostingOpacity()
         updateAppearsActiveAppearance()
     }
 
@@ -277,7 +241,15 @@ public final class LiquidGlassView: UIView {
     /// layer can render the backdrop black on recent iOS versions; corner
     /// radius clipping is supported for all three glass shapes.
     private func updateFrosting() {
-        let containerBounds = frostContainer.bounds
+        let inset = LiquidGlassRenderer.outlineInset
+        let containerBounds = frostContainer.bounds.insetBy(dx: inset, dy: inset)
+        guard containerBounds.width > 0, containerBounds.height > 0 else {
+            withDisabledLayerActions {
+                effectView.frame = .zero
+                effectView.layer.cornerRadius = 0
+            }
+            return
+        }
         let clipRect: CGRect
         let radius: CGFloat
         switch shape {
@@ -332,7 +304,6 @@ public final class LiquidGlassView: UIView {
     public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         if traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
-            applyFrostingOpacity()
             decoration.setNeedsDisplay()
         }
         if traitCollection.activeAppearance != previousTraitCollection?.activeAppearance {
@@ -347,11 +318,6 @@ public final class LiquidGlassView: UIView {
 /// Flips the UIKit context to Core Graphics “y up” so the shared renderer sees
 /// the same coordinate convention as on AppKit.
 private final class DecorationView: UIView {
-    /// Margin drawn around the glass shape so centered strokes (notably the
-    /// v27 gray border) can render their outer half, matching SwiftUI's
-    /// unclipped strokes.
-    static let bleed: CGFloat = 2
-
     var shape: LiquidGlassShape = .capsule { didSet { setNeedsDisplay() } }
     var tint: CGColor? { didSet { setNeedsDisplay() } }
     var opacity: CGFloat = 0.6 { didSet { setNeedsDisplay() } }
@@ -395,7 +361,10 @@ private final class DecorationView: UIView {
         ).draw(
             in: context,
             size: bounds.size,
-            shapeRect: bounds.insetBy(dx: Self.bleed, dy: Self.bleed)
+            shapeRect: bounds.insetBy(
+                dx: LiquidGlassRenderer.outlineInset,
+                dy: LiquidGlassRenderer.outlineInset
+            )
         )
         context.restoreGState()
     }
@@ -411,15 +380,13 @@ public extension UIView {
         shape: LiquidGlassShape,
         tint: CGColor? = nil,
         opacity: CGFloat = 0.6,
-        style: LiquidGlassRenderer.Style = .v26,
-        frostingOpacity: CGFloat? = nil
+        style: LiquidGlassRenderer.Style = .v26
     ) -> LiquidGlassView {
         let glass = LiquidGlassView(
             shape: shape,
             tint: tint,
             opacity: opacity,
-            style: style,
-            frostingOpacity: frostingOpacity
+            style: style
         )
         glass.translatesAutoresizingMaskIntoConstraints = false
         insertSubview(glass, at: 0)
