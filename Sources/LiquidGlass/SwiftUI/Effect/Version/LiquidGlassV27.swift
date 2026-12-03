@@ -277,7 +277,7 @@ struct LiquidGlassV27: View {
                     case .roundedRect(let cornerRadius):
                         GeometryReader { proxy in
                             HorizontalEdges(cornerRadius: cornerRadius)
-//                                .inset(by: Self.strokeLineWidth / 2)
+                                .inset(by: colorScheme == .dark ? 0 : Self.strokeLineWidth / 2)
                                 .stroke(
                                     lensGradient(cornerRadius: cornerRadius, size: proxy.size),
                                     lineWidth: Self.strokeLineWidth
@@ -286,11 +286,12 @@ struct LiquidGlassV27: View {
                     case .circle:
                         shape
                             .shape
+                            .inset(by: colorScheme == .dark ? 0 : Self.strokeLineWidth / 2)
                             .stroke(circleStrokeGradient, lineWidth: Self.strokeLineWidth)
                     case .capsule:
                         GeometryReader { proxy in
                             HorizontalEdges(cornerRadius: proxy.size.height / 2)
-//                                .inset(by: Self.strokeLineWidth / 2)
+                                .inset(by: colorScheme == .dark ? 0 : Self.strokeLineWidth / 2)
                                 .stroke(
                                     lensGradient(
                                         cornerRadius: proxy.size.height / 2,
@@ -302,7 +303,7 @@ struct LiquidGlassV27: View {
                     }
                 }
                 .blendMode(.plusLighter)
-                .blur(radius: 0.2)
+                .blur(radius: colorScheme == .dark ? 0.3 : 0.5)
             }
             // Dark rim on the vertical edges of a rounded rect, drawn on the
             // outer stroke. The high-power falloff keeps it near-solid along
