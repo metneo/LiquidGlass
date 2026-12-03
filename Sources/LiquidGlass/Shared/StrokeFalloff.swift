@@ -33,11 +33,6 @@ enum StrokeFalloff {
     /// before it drops to `low` at the edges.
     static let power: Double = 2.0
 
-    /// Fullness exponent for the v27 vertical rim. High enough that the rim
-    /// stays near-full opacity along the straight edge and only tapers off
-    /// close to the corner tangents.
-    static let verticalPower: Double = 9.0
-
     /// Number of equal intervals the curve is sampled at across the stroke
     /// (11 stops for the default of 10).
     static let steps = 10

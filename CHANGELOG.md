@@ -5,6 +5,23 @@ All notable changes to LiquidGlass will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.14] - 2026-12-03
+
+### Changed
+
+- **Platform-view frosting now matches SwiftUI's material more closely.** AppKit uses `.popover` in both light and dark appearance (light previously used `.headerView`, which read bright and nearly opaque at full strength) and composites it at full opacity in both appearances instead of 65%. UIKit's `.systemUltraThinMaterial` likewise runs at full opacity in both appearances. The system materials are themselves translucent, so content behind the glass still shows through, blurred. README, the AppKit & UIKit DocC guide, Getting Started, and `UIRequirements.md` were updated to match.
+- **Platform-view outlines are no longer clipped by a bounds-clipping host.** The AppKit/UIKit `LiquidGlassView`s drew the decoration in a 2 pt bleed margin outside their bounds, so a host container that clipped to its bounds cut the outline and left a transparent ring. The shape is now inset by `LiquidGlassRenderer.outlineInset` (0.5 pt) inside the view's bounds, so the centered 1 pt strokes (the v26 angular outline, the v27 lens and gray border) stay whole right up to the edge; the frosted material is inset the same way, and the decoration view is sized to the bounds.
+- **v27 is simpler and softer.** `LiquidGlassV27` no longer draws the dark rim on the vertical edges of rounded rectangles. The full-outline border drops from black at `0.3` (dark) / `0.7` (light) to `0.15` / `0.4`, and the light-appearance lens blur drops from `0.5` to `0.2` pt. The AppKit/UIKit renderer's v27 border was brought to the same values so the stacks stay in parity.
+
+### Added
+
+- New `GlassOverScrollViewExample` previews show the glass floating over scrolling text, with pickers for the renderer (SwiftUI, AppKit, UIKit), the v26/v27 look, and light/dark appearance — the case where the frosted backdrop and outline are easiest to judge.
+- A new **AppKit Glass Clipping** preview checks that the outline stays whole when the glass fills a host whose layer clips to its bounds.
+
+### Removed
+
+- **`frostingOpacity` on the UIKit `LiquidGlassView`**, and the `frostingOpacity:` argument on `UIView.addLiquidGlassBackground(shape:tint:opacity:style:)`. Alpha-blending a `UIVisualEffectView` breaks its blur, so UIKit has no meaningful opacity control; choose a different `blurStyle` to change the glass's density instead. The AppKit view keeps `frostingOpacity`.
+
 ## [2.2.13] - 2026-12-03
 
 ### Changed

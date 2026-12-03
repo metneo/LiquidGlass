@@ -12,8 +12,6 @@ import SwiftUI
 /// decorative border stroke differs:
 /// the highlight runs along the straight top and bottom edges, stopping at the
 /// corner tangents, and fades from the middle of each edge toward the corners.
-/// A rounded rect additionally draws a solid dark rim along the left and right
-/// sides of its outer border stroke.
 /// A full-outline border frames the shape.
 struct LiquidGlassV27: View {
     // MARK: - Stored properties
@@ -54,10 +52,6 @@ struct LiquidGlassV27: View {
     private static let strokeLineWidth: CGFloat = 1.0
     
     private static let borderStrokeLineWidth: CGFloat = 0.1
-
-    /// Line width of the darker vertical shading on the outer border. Much
-    /// thinner than the 1 pt gray border so it reads as a fine dark rim.
-    private static let verticalStrokeLineWidth: CGFloat = 0.1
 
     // MARK: - Initializer
 
@@ -122,16 +116,6 @@ struct LiquidGlassV27: View {
         Color.black.opacity(colorScheme == .dark ? 0.15 : 0.4)
     }
 
-    /// Dark rim color for the outer border's left and right sides.
-    ///
-    /// The v27 look keeps the light on the top/bottom lens and shades the
-    /// sides, so the outer stroke reads darker along the vertical edges.
-    /// Near-black; ``StrokeFalloff`` at ``StrokeFalloff/verticalPower`` scales
-    /// it so it stays strong along the edge and tapers near the corners.
-    private var verticalStrokeColor: Color {
-        Color.black
-    }
-
     // MARK: - Gradients and styles
 
     /// Strength of the tint wash, as a multiple of the tint's own alpha.
@@ -185,29 +169,6 @@ struct LiquidGlassV27: View {
         }
 
         return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
-    }
-
-    /// Dark rim for the outer border's left and right sides of a rounded rect.
-    ///
-    /// The ``StrokeFalloff`` curve at a high ``StrokeFalloff/verticalPower``:
-    /// near-full opacity along the straight edge, tapering only close to the
-    /// corner tangents. Fitted to the straight vertical span so it ends exactly
-    /// where the edge meets the corner.
-    private func verticalBorderGradient(cornerRadius: CGFloat, size: CGSize) -> LinearGradient {
-        let radius = min(cornerRadius, min(size.width, size.height) / 2)
-        let stops = StrokeFalloff.sampledAlphas(
-            low: 0.7,
-            high: 1,
-            power: StrokeFalloff.verticalPower,
-            cornerFraction: size.height > 0 ? Double(radius / size.height) : 0
-        ).map { sample in
-            Gradient.Stop(
-                color: verticalStrokeColor.opacity(sample.alpha),
-                location: sample.location
-            )
-        }
-
-        return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
     }
 
     /// Full-outline highlight for circles (no straight edges): bright at the top
@@ -277,8 +238,8 @@ struct LiquidGlassV27: View {
                     case .roundedRect(let cornerRadius):
                         GeometryReader { proxy in
                             HorizontalEdges(cornerRadius: cornerRadius)
-                                .inset(by: colorScheme == .dark ? 0 : Self.strokeLineWidth/2)
-                                .strokeBorder(
+                                .inset(by: colorScheme == .dark ? 0 : Self.strokeLineWidth / 2)
+                                .stroke(
                                     lensGradient(cornerRadius: cornerRadius, size: proxy.size),
                                     lineWidth: Self.strokeLineWidth
                                 )
@@ -358,34 +319,6 @@ private struct HorizontalEdges: InsettableShape, Animatable {
         path.addLine(to: CGPoint(x: trailing, y: insetRect.minY))
         path.move(to: CGPoint(x: leading, y: insetRect.maxY))
         path.addLine(to: CGPoint(x: trailing, y: insetRect.maxY))
-
-        return path
-    }
-}
-
-// MARK: - VerticalEdges
-
-/// A shape that traces the straight left and right edges of a rounded-rect
-/// outline, stopping at the corner tangents so the dark rim does not extend
-/// into the rounded corners.
-private struct VerticalEdges: Shape {
-    /// Corner radius of the source shape; the straight segments start/end this
-    /// far in from the top and bottom, where the corner arcs begin.
-    var cornerRadius: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        let r = min(cornerRadius, min(rect.width, rect.height) / 2)
-        let top = rect.minY + r
-        let bottom = rect.maxY - r
-
-        var path = Path()
-
-        // Left and right straight edges only, top → bottom. The corner arcs are
-        // deliberately omitted so the rim ends at the corner tangents.
-        path.move(to: CGPoint(x: rect.minX, y: top))
-        path.addLine(to: CGPoint(x: rect.minX, y: bottom))
-        path.move(to: CGPoint(x: rect.maxX, y: top))
-        path.addLine(to: CGPoint(x: rect.maxX, y: bottom))
 
         return path
     }

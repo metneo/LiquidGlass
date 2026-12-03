@@ -377,7 +377,7 @@ public struct LiquidGlassRenderer {
 
         // Full-outline border, matching SwiftUI's centered hairline stroke. It
         // is drawn *unclipped* so its outer half stays inside the host's bounds.
-        let border = CGColor(gray: 0, alpha: isDark ? 0.3 : 0.7)
+        let border = CGColor(gray: 0, alpha: isDark ? 0.15 : 0.4)
         context.saveGState()
         context.addPath(path)
         context.setStrokeColor(border)

@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Document** | LiquidGlass UI Requirements |
-| **Version** | 1.6 |
-| **Date** | 2026-12-02 |
+| **Version** | 1.7 |
+| **Date** | 2026-12-03 |
 | **Status** | Proposed |
 | **Author** | LiquidGlass maintainers |
 | **Applies to** | v2.2.4+ (SwiftUI renderers, AppKit & UIKit renderers) |
@@ -22,6 +22,8 @@ This document specifies the **visual design requirements**, **parameter semantic
 > **Revision 1.5** aligns tinted glass with the native Liquid Glass design. The neutral sheen is now **white in both appearances** (the native glass reads lighter than its backdrop, including in dark mode, where a black sheen inverted that relationship), and tinted glass no longer uses that sheen as its body: the tint itself is the body color, painted at 92% (light) / 72% (dark) of the tint's alpha, with a 30% additive (`plusLighter`) lift in dark appearance and a faint white specular sheen on top (REQ-UI-002/026/028).
 >
 > **Revision 1.6** makes the dark-appearance edge highlight readable. The dark `strokeBase` was a mid-gray at 0.2–0.3 alpha (≈10% effective after the v26 gradient stops), which read as almost no edge over the dark body; it is now **white** (v26 alpha `0.5`, v27 alpha `0.9`). Revision 1.6 also records the v27 lens fix: the SwiftUI renderer used `strokeBorder` on the open `HorizontalEdges` path, which clips to the (empty) fill region and erased the whole highlight; it now insets the path and uses a centered `.stroke` at the original `1.2` pt width (REQ-UI-033/036/037).
+>
+> **Revision 1.7** records the v2.2.14 platform-view changes. The AppKit/UIKit hosts use `.popover` / `.systemUltraThinMaterial` at full opacity in both appearances, and inset the shape by `LiquidGlassRenderer.outlineInset` (0.5 pt) inside their bounds instead of drawing in a bleed margin, so a host that clips to its bounds cannot cut the outline. The v27 vertical rim is removed, and the full-outline border is black at `0.4` (light) / `0.15` (dark) on all three stacks.
 
 Every requirement has an identifier (`REQ-*`) and an acceptance test so it can be verified during development and review.
 
@@ -278,8 +280,8 @@ The v27 outline is a **dedicated look**: a horizontal "lens" highlight on the st
 | Lens gradient (rounded rect / capsule) | Left→right, fitted to the straight span: transparent at both corner tangents, `strokeBase` at `0.5`. Sampled from the shared `StrokeFalloff` curve |
 | Lens geometry | Only the straight top and bottom segments, stopping at the corner tangents (`HorizontalEdges` path). The highlight fades to zero where each edge meets the rounded corner and does not extend into it. SwiftUI strokes the open path with a plain centered `.stroke` — no inset, no shape clipping; `strokeBorder` must not be used because it clips to the shape's fill region, which is empty for an open path and erases the highlight |
 | Circle outline | Full circle, line width `1.2` pt: top→bottom `strokeBase`, transparent `@ 0.5`, `strokeBase` |
-| Dark border | Full outline, **centered** `.stroke(...)`, line width `1` pt, `Color.gray` (50% gray); alpha light `0.2`, dark `0.1`. Drawn outside the `plusLighter` group |
-| Platform-view note | AppKit/UIKit draw the lens as the same centered `1 pt` stroke, with the shape inset inside the host bounds so both halves are visible exactly as in SwiftUI and a clipping host cannot cut them. The gray border is likewise a centered stroke drawn in that inset. Border and lens colors match SwiftUI exactly (gray border `0.2`/`0.1`; the lens curve is fitted to the straight span in both). |
+| Dark border | Full outline, **centered** `.stroke(...)`, line width `0.1` pt, `Color.black`; alpha light `0.4`, dark `0.15`. Drawn outside the `plusLighter` group |
+| Platform-view note | AppKit/UIKit draw the lens as the same centered `1 pt` stroke, with the shape inset inside the host bounds so both halves are visible exactly as in SwiftUI and a clipping host cannot cut them. The gray border is likewise a centered stroke drawn in that inset. Border and lens colors match SwiftUI exactly (border `0.4`/`0.15`; the lens curve is fitted to the straight span in both). |
 | Base color `strokeBase` | Light appearance: same as v26 (`tint × 0.3` when tinted, else white). **Dark appearance: white at alpha `0.28`** (a step brighter than v26's full outline, since the lens is a narrow blurred band and is scaled by the `StrokeFalloff` peak) |
 
 | ID | Requirement | Acceptance |
@@ -429,6 +431,6 @@ The AppKit ``LiquidGlassView`` exposes the same behavior through its `hoverEffec
 | R-1 | Masked `NSVisualEffectView` can ignore its mask on some macOS releases, showing a rectangular blur. | Container-view + layer-mask technique is the mitigation. Verify on target OS matrix; fallback: internal content clipping. |
 | R-2 | Conic-fan approximation is not pixel-identical to SwiftUI `AngularGradient`. | Acceptance tolerance defined (REQ-UI-022/062); no functional impact. |
 | R-3 | The two outline styles (v26/v27) intentionally differ; adding more styles is future work. | `LiquidGlassRenderer.Style` is an enum — extensible without breaking callers. |
-| R-4 | ~~The platform v27 lens used `×0.1` end stops and a black 0.10 border.~~ | Resolved: the renderer now uses SwiftUI's `×0.3` lens stops and gray `0.2`/`0.1` border. |
+| R-4 | ~~The platform v27 lens used `×0.1` end stops and a black 0.10 border.~~ | Resolved: the renderer now uses SwiftUI's lens stops and the same black `0.4`/`0.15` border. |
 | Q-1 | Should AppKit/UIKit `LiquidGlassView` gain hover/pointer feedback and control counterparts matching the SwiftUI `glassHoverEffect` and component styles? | Resolved for the effect view: AppKit `LiquidGlassView.hoverEffect` matches §8; UIKit has no hover. Control counterparts remain out of scope and SwiftUI-only (§7). |
 | Q-2 | Should the UI requirement doc live in DocC for discoverability? | Currently a repo-root markdown; can be re-homed if desired. |
