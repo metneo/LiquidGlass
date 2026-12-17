@@ -111,7 +111,7 @@ Both platforms provide `addLiquidGlassBackground(shape:tint:opacity:style:...)`,
 - `.v26` (default) — the original look: a full angular-gradient outline.
 - `.v27` — a horizontal lens highlight along the straight top and bottom edges, brightest at the middle of each edge and fading to nothing where it meets the rounded corner, plus a full-outline gray border. Circles keep a full-outline highlight.
 
-The v27 highlight samples the same edge-falloff curve as the SwiftUI renderer, so the SwiftUI, AppKit, and UIKit glass fade identically.
+The v27 highlight samples the same edge-falloff curve as the SwiftUI renderer, so the SwiftUI, AppKit, and UIKit glass fade identically. The peak is scaled by appearance: dark appearance scales the lens center and a circle's bright top/bottom on every stack, and the Core Graphics renderer also scales the light peak — its crisp additive stroke approximates SwiftUI's blurred one and would otherwise read hotter. A circle uses the same scaled peak as the lens, so it never reads hotter than its straight edges.
 
 Set `style` directly on the view; the platform views do not read the SwiftUI `liquidGlassVersion(_:)` environment.
 

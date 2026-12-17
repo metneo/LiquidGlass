@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Document** | LiquidGlass UI Requirements |
-| **Version** | 1.7 |
-| **Date** | 2026-12-03 |
+| **Version** | 1.8 |
+| **Date** | 2026-12-17 |
 | **Status** | Proposed |
 | **Author** | LiquidGlass maintainers |
 | **Applies to** | v2.2.4+ (SwiftUI renderers, AppKit & UIKit renderers) |
@@ -24,6 +24,8 @@ This document specifies the **visual design requirements**, **parameter semantic
 > **Revision 1.6** makes the dark-appearance edge highlight readable. The dark `strokeBase` was a mid-gray at 0.2–0.3 alpha (≈10% effective after the v26 gradient stops), which read as almost no edge over the dark body; it is now **white** (v26 alpha `0.5`, v27 alpha `0.9`). Revision 1.6 also records the v27 lens fix: the SwiftUI renderer used `strokeBorder` on the open `HorizontalEdges` path, which clips to the (empty) fill region and erased the whole highlight; it now insets the path and uses a centered `.stroke` at the original `1.2` pt width (REQ-UI-033/036/037).
 >
 > **Revision 1.7** records the v2.2.14 platform-view changes. The AppKit/UIKit hosts use `.popover` / `.systemUltraThinMaterial` at full opacity in both appearances, and inset the shape by `LiquidGlassRenderer.outlineInset` (0.5 pt) inside their bounds instead of drawing in a bleed margin, so a host that clips to its bounds cannot cut the outline. The v27 vertical rim is removed, and the full-outline border is black at `0.4` (light) / `0.15` (dark) on all three stacks.
+>
+> **Revision 1.8** records the v2.2.19 v27 highlight changes (REQ-UI-037/038). The lens center and the circle's bright top/bottom are scaled in dark appearance by `LiquidGlassMetrics.darkV27PeakScale` (0.6) on all three stacks, because the additive highlight reads hotter over the dark glass. The AppKit/UIKit renderer additionally scales the light appearance peak by `lightV27PeakScale` (0.6), since its crisp additive tap kernel reads hotter than SwiftUI's 0.2 pt blurred stroke; the SwiftUI renderer keeps the full light peak. The circle highlight now uses the same peak as the lens center (`StrokeFalloff.high` × the appearance's peak scale) in every stack, so a circle does not read hotter than its straight edges.
 
 Every requirement has an identifier (`REQ-*`) and an acceptance test so it can be verified during development and review.
 
@@ -277,9 +279,9 @@ The v27 outline is a **dedicated look**: a horizontal "lens" highlight on the st
 | Property | Value |
 |---|---|
 | Lens stroke | Line width `1` pt, **centered** `.stroke` on the shape edge (half the band outside), blend mode `plusLighter`, not clipped to the shape |
-| Lens gradient (rounded rect / capsule) | Left→right, fitted to the straight span: transparent at both corner tangents, `strokeBase` at `0.5`. Sampled from the shared `StrokeFalloff` curve |
+| Lens gradient (rounded rect / capsule) | Left→right, fitted to the straight span: transparent at both corner tangents, peaking mid-edge at `strokeBase × StrokeFalloff.high`, scaled by the appearance's peak scale (v2.2.19: dark `0.6` on all stacks; AppKit/UIKit light also `0.6`, SwiftUI light `1`). Sampled from the shared `StrokeFalloff` curve |
 | Lens geometry | Only the straight top and bottom segments, stopping at the corner tangents (`HorizontalEdges` path). The highlight fades to zero where each edge meets the rounded corner and does not extend into it. SwiftUI strokes the open path with a plain centered `.stroke` — no inset, no shape clipping; `strokeBorder` must not be used because it clips to the shape's fill region, which is empty for an open path and erases the highlight |
-| Circle outline | Full circle, line width `1.2` pt: top→bottom `strokeBase`, transparent `@ 0.5`, `strokeBase` |
+| Circle outline | Full circle, line width `1` pt: top→bottom `strokeBase`, transparent `@ 0.5`, `strokeBase`. Since v2.2.19 the bright ends use the lens center's peak (`StrokeFalloff.high` × the appearance's peak scale) so a circle does not read hotter than the straight edges |
 | Dark border | Full outline, **centered** `.stroke(...)`, line width `0.1` pt, `Color.black`; alpha light `0.4`, dark `0.15`. Drawn outside the `plusLighter` group |
 | Platform-view note | AppKit/UIKit draw the lens as the same centered `1 pt` stroke, with the shape inset inside the host bounds so both halves are visible exactly as in SwiftUI and a clipping host cannot cut them. The gray border is likewise a centered stroke drawn in that inset. Border and lens colors match SwiftUI exactly (border `0.4`/`0.15`; the lens curve is fitted to the straight span in both). |
 | Base color `strokeBase` | Light appearance: same as v26 (`tint × 0.3` when tinted, else white). **Dark appearance: white at alpha `0.18`**, matching v26 — the lens's additive blend and `StrokeFalloff` peak lift it on their own, and a higher base read as too bright |

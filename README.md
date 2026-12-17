@@ -42,7 +42,7 @@ Or add it to your `Package.swift` file:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/metneo/LiquidGlass.git", from: "2.2.14")
+    .package(url: "https://github.com/metneo/LiquidGlass.git", from: "2.2.19")
 ]
 ```
 
@@ -90,7 +90,7 @@ LiquidGlass(shape: .roundedRect(cornerRadius: 14))
     .liquidGlassVersion(.v27)
 ```
 
-`.v26` matches the original look (45° diagonal highlight); `.v27` is a dedicated style (gray full-outline border, horizontal lens highlight).
+`.v26` matches the original look (45° diagonal highlight); `.v27` is a dedicated style (gray full-outline border, horizontal lens highlight), whose bright edge softens in dark appearance so it never reads as a hot line.
 
 ### Force custom Liquid Glass
 
@@ -143,7 +143,7 @@ Button("Primary") { /* action */ }
     .glassStyleButton(shape: .capsule, prominent: true, tint: .blue, opacity: 0.8)
 ```
 
-Uses the system `.glass` / `.glassProminent` button styles on Platform 26+, and falls back to a custom `LiquidGlass`-backed button on older platforms. Shape, prominence, tint, and opacity are all customizable.
+Uses the system `.glass` / `.glassProminent` button styles on Platform 26+, and falls back to a custom `LiquidGlass`-backed button on older platforms. Shape, prominence, tint, and opacity are all customizable; the custom button keeps its tint while pressed and grows slightly with a spring animation for press feedback.
 
 ### Glass toggle
 

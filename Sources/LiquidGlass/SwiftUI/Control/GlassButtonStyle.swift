@@ -126,7 +126,7 @@ private struct GlassButtonStyle: ButtonStyle {
     /// modifier, providing consistent visual appearance across all supported platforms.
     ///
     /// The implementation automatically handles:
-    /// - Press state feedback with color adjustments
+    /// - Press state feedback with a subtle size increase
     /// - Hover effects for supported platforms
     /// - Tint color application and prominence styling
     /// - Shape-specific rendering optimizations
@@ -134,12 +134,17 @@ private struct GlassButtonStyle: ButtonStyle {
     /// - Parameter configuration: The button configuration containing label and interaction state.
     /// - Returns: A view representing the styled button with glass effects applied.
     public func makeBody(configuration: Configuration) -> some View {
-        let tintColor: Color? = configuration.isPressed ? nil : (prominent ? prominentColor : nil)
+        // Keep the tint while pressed — the press feedback is the size spring
+        // below, not a change in color.
+        let tintColor: Color? = prominent ? prominentColor : nil
         // Use custom glass background for earlier platforms
         configuration.label
             .padding(5)
             .buttonStyle(.plain)
             .liquidGlass(shape: shape, opacity: opacity, tint: tintColor, hoverEffect: !configuration.isPressed)
+            // Gently enlarge the whole button (glass background included) while pressed
+            .scaleEffect(configuration.isPressed ? 1.05 : 1.0)
+            .animation(.spring(response: 0.3, dampingFraction: 0.65), value: configuration.isPressed)
     }
 }
 

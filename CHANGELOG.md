@@ -5,6 +5,19 @@ All notable changes to LiquidGlass will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.19] - 2026-12-17
+
+### Changed
+
+- **The v27 highlight peak now scales in dark appearance on all three stacks.** The straight-edge lens (bright at the middle, fading to the corner tangents) and a circle's bright top/bottom are composited additively, so the same stroke color reads hotter over the dark glass than over the light one. Dark appearance now scales the peak by `LiquidGlassMetrics.darkV27PeakScale` (0.6), applied to the SwiftUI `LiquidGlassV27` and the shared AppKit/UIKit `LiquidGlassRenderer`, so the bright band no longer becomes a hot line. Light appearance keeps the full peak.
+- **The AppKit/UIKit v27 highlight is softened in light appearance too.** The SwiftUI renderer draws a genuinely blurred stroke, while the Core Graphics renderer approximates that blur with a tight additive tap kernel that stays essentially crisp — so its lens and circle peaks read hotter than SwiftUI's even over the light frosted material. The CG renderer now scales the light peak by `LiquidGlassMetrics.lightV27PeakScale` (0.6); only the CG renderer uses the light scale, and the SwiftUI renderer keeps its full peak and blur.
+- **The v27 circle highlight now matches the straight-edge lens.** The circle's bright top/bottom used a higher peak than the lens center, so circles read hotter than rounded rectangles and capsules. Every stack now uses the lens center's peak (`StrokeFalloff.high` × the appearance's peak scale) for the circle, so the circle no longer outshines its straight edges.
+- **The custom glass button grows while pressed.** `glassStyleButton` buttons now scale up to 105% with a spring animation while pressed, giving the custom fallback the size feedback the system glass buttons have.
+
+### Fixed
+
+- **A tinted glass button no longer loses its tint while pressed.** The custom fallback set its tint to `nil` while the button was pressed, so a tinted `glassStyleButton` (for example a prominent blue button) went colorless the instant it was clicked. The tint now stays constant while pressed — pressing gives the scale feedback, not a color flash.
+
 ## [2.2.14] - 2026-12-03
 
 ### Changed

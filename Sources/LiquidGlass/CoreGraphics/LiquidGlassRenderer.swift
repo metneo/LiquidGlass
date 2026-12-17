@@ -371,10 +371,14 @@ public struct LiquidGlassRenderer {
         switch shape {
         case .circle:
             // The bright top and bottom are the circle's highlight peak; scale
-            // them in dark appearance like the lens center (see
-            // ``LiquidGlassMetrics/darkV27PeakScale``).
-            let peakScale = isDark ? LiquidGlassMetrics.darkV27PeakScale : 1
-            let peak = Self.withAlpha(strokeBase, strokeBase.alpha * CGFloat(peakScale))
+            // them to the lens center's strength (``StrokeFalloff.high`` times
+            // ``LiquidGlassMetrics/darkV27PeakScale`` / ``lightV27PeakScale``)
+            // so a circle does not read hotter than a straight edge.
+            let peakScale = isDark ? LiquidGlassMetrics.darkV27PeakScale : LiquidGlassMetrics.lightV27PeakScale
+            let peak = Self.withAlpha(
+                strokeBase,
+                strokeBase.alpha * CGFloat(StrokeFalloff.high * peakScale)
+            )
             let stops = [
                 GradientStop(color: peak, location: 0),
                 GradientStop(color: Self.withAlpha(strokeBase, 0), location: 0.5),
@@ -446,7 +450,7 @@ public struct LiquidGlassRenderer {
         let edges = Self.horizontalEdgesPath(rect: strokeRect, cornerRadius: cornerRadius)
         let radius = min(cornerRadius, min(bounds.width, bounds.height) / 2)
         let cornerFraction = bounds.width > 0 ? Double(radius / bounds.width) : 0
-        let peakScale = isDark ? LiquidGlassMetrics.darkV27PeakScale : 1
+        let peakScale = isDark ? LiquidGlassMetrics.darkV27PeakScale : LiquidGlassMetrics.lightV27PeakScale
         let stops = Self.lensHighlightStops(
             base: strokeBase, cornerFraction: cornerFraction, peakScale: peakScale
         )
@@ -486,9 +490,10 @@ public struct LiquidGlassRenderer {
     /// between them. `cornerFraction` fits the curve to the straight span so it
     /// reaches zero at each corner tangent.
     ///
-    /// `peakScale` scales the curve's high point; dark appearance passes
-    /// ``LiquidGlassMetrics/darkV27PeakScale`` so the additive blend does not
-    /// read as a hot line over the dark glass.
+    /// `peakScale` scales the curve's high point. Dark appearance passes
+    /// ``LiquidGlassMetrics/darkV27PeakScale`` and light appearance passes
+    /// ``LiquidGlassMetrics/lightV27PeakScale``, so the additive blend does not
+    /// read as a hot line over either glass surface.
     private static func lensHighlightStops(
         base: CGColor, cornerFraction: Double, peakScale: Double
     ) -> [GradientStop] {

@@ -155,6 +155,8 @@ Label("Settings", systemImage: "gear")
     .labelStyle(GlassIconLabel(size: 32).tint(.blue).iconFont(.title2))
 ```
 
+On older platforms the glass button falls back to a custom `LiquidGlass`-backed style: it keeps its tint while pressed and grows slightly with a spring animation for press feedback.
+
 ### AppKit & UIKit
 
 Use ``LiquidGlassView`` when the UI is built without SwiftUI:

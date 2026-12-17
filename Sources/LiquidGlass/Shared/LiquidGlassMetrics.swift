@@ -18,6 +18,18 @@ enum LiquidGlassMetrics {
     /// lower values soften it.
     static let darkV27PeakScale: Double = 0.6
 
+    /// Scale applied to the v27 highlight peak in light appearance.
+    ///
+    /// The Core Graphics renderer approximates SwiftUI's 0.2 pt stroke blur
+    /// with a tight additive tap kernel that stays essentially crisp. Lighting
+    /// the same 0.75 white peak as SwiftUI, unblurred, over the light frosted
+    /// material reads as a hotter line than the SwiftUI renderer's blurred
+    /// stroke. Scaling the light peak keeps the lens center (and the circle's
+    /// top/bottom) from becoming a hot white band. `1` keeps the SwiftUI peak;
+    /// lower values soften it. Only the Core Graphics renderer (AppKit/UIKit)
+    /// uses this; the SwiftUI renderer keeps the full peak and its 0.2 pt blur.
+    static let lightV27PeakScale: Double = 0.6
+
     /// Inset applied to the v27 highlight stroke in light appearance, in points.
     ///
     /// The highlight is stroked *centered* on its path, so half of the line

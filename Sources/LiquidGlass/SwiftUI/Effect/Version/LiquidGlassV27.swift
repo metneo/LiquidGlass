@@ -189,10 +189,11 @@ struct LiquidGlassV27: View {
     }
 
     /// Full-outline highlight for circles (no straight edges): bright at the top
-    /// and bottom, transparent at the sides. The bright ends are scaled by
-    /// ``peakScale`` so dark appearance does not read as a hot rim.
+    /// and bottom, transparent at the sides, using the same peak opacity as the
+    /// lens (`effectiveFalloffHigh`) so the circle does not read hotter than the
+    /// straight edges.
     private var circleStrokeGradient: LinearGradient {
-        let peak = strokeColor.opacity(peakScale)
+        let peak = strokeColor.opacity(effectiveFalloffHigh)
         return LinearGradient(
             stops: [
                 .init(color: peak, location: 0),

@@ -29,7 +29,7 @@ Then import it wherever you use it:
 import LiquidGlass
 ```
 
-Supported platforms: **iOS 16+**, **macOS 12+**, **tvOS 16+**, **watchOS 9+**.
+Supported platforms: **iOS 15+**, **macOS 12+**, **tvOS 15+**, **watchOS 8+** (the package's deployment floors).
 
 ## Quick start
 
@@ -75,7 +75,7 @@ LiquidGlass(shape: .roundedRect(cornerRadius: 14))
     .liquidGlassVersion(.v27)
 ```
 
-`.v26` matches the original look (45° diagonal highlight); `.v27` is a dedicated style (gray full-outline border, horizontal lens highlight).
+`.v26` matches the original look (45° diagonal highlight); `.v27` is a dedicated style (gray full-outline border, horizontal lens highlight). The v27 highlight softens in dark appearance so its bright edge never reads as a hot line.
 
 ## Customize the effect
 
@@ -112,7 +112,7 @@ Button("Primary") { /* action */ }
     .glassStyleButton(shape: .capsule, prominent: true, tint: .blue)
 ```
 
-On iOS 26+ / macOS 26+ this uses the system `.glass` / `.glassProminent` button styles; on older OS versions it falls back to a custom `LiquidGlass`-backed button.
+On iOS 26+ / macOS 26+ this uses the system `.glass` / `.glassProminent` button styles; on older OS versions it falls back to a custom `LiquidGlass`-backed button. The custom button keeps its tint while pressed and grows slightly with a spring animation for press feedback.
 
 ### Glass toggle
 
